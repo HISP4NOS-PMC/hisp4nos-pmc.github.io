@@ -60,7 +60,7 @@
       avance(0.35); let n = 0; for (const s of own) { await load(s.includes('marcas') ? s + '?t=' + Math.floor(Date.now() / 60000) : s); avance(0.35 + 0.15 * ++n / own.length); }
       try { await Promise.race([Promise.all([RR.GX.loadShield(), document.fonts.load('900 40px Archivo'), document.fonts.load('italic 900 40px Archivo')]), new Promise(r => setTimeout(r, 3500))]); } catch (e) { }
       await RR.boot(avance);
-    } catch (e) { console.error(e); paso.textContent = 'No se ha podido cargar el juego. Comprueba la conexión y recarga la página.'; }
+    } catch (e) { console.error(e); let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (q) { } paso.textContent = gl ? 'No se ha podido cargar el juego. Comprueba la conexión y recarga la página.' : 'Este navegador no tiene activados los gráficos 3D (WebGL). Activa la aceleración gráfica en sus ajustes o prueba con otro navegador.'; }
   })();
 }
 </script>
