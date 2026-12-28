@@ -4,4 +4,10 @@ Juego de rally para el evento semanal de la comunidad Hispanos.
 
 **Jugar:** https://hisp4nos-pmc.github.io
 
-Para publicar la clasificación, sustituye el contenido de `js/marcas.js` por lo que copia el botón «Copiar para la web» del panel de Organización.
+## Clasificación
+
+Las marcas publicadas están en `js/marcas.js`. Para cambiarlas, abre en el juego Evento > «Soy de la organización», pega los códigos, pulsa «Copiar para la web» y sustituye el contenido de ese archivo por lo copiado.
+
+Cada código lleva grabada la carrera. El juego la repite para comprobar el tiempo, avisa de señales raras y permite ver la repetición.
+
+El código del juego está en la carpeta `v2`.
