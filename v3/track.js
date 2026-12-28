@@ -7,7 +7,7 @@
    d > 0 es el lado izquierdo de la calzada y κ > 0 una curva a izquierdas. */
 (function (root) {
   'use strict';
-  const RR = root.RR = root.RR || {}, U = RR.U;
+  const RR = root.RR = root.RR || {}, U = RR.U, Math = RR.DM;      // cuentas idénticas en todos los navegadores
   const DS = 1.5;        // separación entre muestras del eje (m)
   const SH = 3.0;        // arcén modelado a cada lado (m)
   const { clamp, lerp, smooth, sat } = U;
@@ -82,12 +82,12 @@
     near(x, z, h) {
       const X = this.x, Z = this.z, n = this.n, c = this.closed;
       let i = h | 0; if (i < 0) i = 0; if (i >= n) i = n - 1;
-      let best = (X[i] - x) ** 2 + (Z[i] - z) ** 2;
+      let e = X[i] - x, f = Z[i] - z, best = e * e + f * f;
       for (let dir = -1; dir <= 1; dir += 2) {
         let j = i, miss = 0;
         for (let k = 0; k < 40; k++) {
           j += dir; if (c) { if (j < 0) j += n; else if (j >= n) j -= n; } else if (j < 0 || j >= n) break;
-          const d = (X[j] - x) ** 2 + (Z[j] - z) ** 2;
+          e = X[j] - x; f = Z[j] - z; const d = e * e + f * f;
           if (d < best) { best = d; i = j; miss = 0; } else if (++miss > 3) break;
         }
       }

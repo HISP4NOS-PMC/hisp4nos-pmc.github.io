@@ -3,7 +3,7 @@
    de paso por curva, frenan con antelación, adelantan y cometen errores. */
 (function (root) {
   'use strict';
-  const RR = root.RR = root.RR || {}, U = RR.U;
+  const RR = root.RR = root.RR || {}, U = RR.U, Math = RR.DM;      // cuentas idénticas en todos los navegadores
   const { clamp, lerp, smooth, sat } = U;
 
   RR.AI_KD = 0.10; RR.AI_LA = 0.62;

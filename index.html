@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Hispanos Rally es un videojuego de rally en 3D low-poly para navegador, en móvil y ordenador, hecho para un evento semanal de la comunidad Hispanos. Se corre un único tramo contra el crono por bosque, laguna, barro, horquillas y un pueblo, con puertas numeradas, notas de copiloto y clasificación con repeticiones: cada marca lleva su carrera grabada y su sombra corre contigo. También hay carreras contra rivales, garaje con ocho coches y mejoras.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101114">
-<link rel="stylesheet" href="css/juego.css?v2">
+<link rel="stylesheet" href="css/juego.css?v3">
 </head>
 <body>
 <div id="app" class="hor">
@@ -50,7 +50,7 @@
 /* Fuente y biblioteca 3D: se cargan sin bloquear la primera imagen. */
 {
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap'; document.head.append(l);
-  const own = ['util', 'data', 'marcas', 'evento', 'track', 'physics', 'ai', 'race', 'ruta', 'career', 'gfx', 'carmodel', 'props', 'world', 'fx', 'view', 'audio', 'input', 'hud', 'ui', 'main'].map(n => n === 'marcas' ? 'js/marcas.js' : `v2/${n}.js`);
+  const own = ['util', 'data', 'marcas', 'evento', 'track', 'physics', 'ai', 'race', 'ruta', 'career', 'gfx', 'carmodel', 'props', 'world', 'fx', 'view', 'audio', 'input', 'hud', 'ui', 'main'].map(n => n === 'marcas' ? 'js/marcas.js' : `v3/${n}.js`);
   const three = ['https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js', 'https://unpkg.com/three@0.159.0/build/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js'];
   const barra = document.querySelector('#c-barra i'), paso = document.getElementById('c-paso'), avance = (k, t) => { barra.style.transform = `scaleX(${k})`; if (t) paso.textContent = t; }; avance(0.03);
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.body.append(s); });

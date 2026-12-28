@@ -10,8 +10,8 @@
     media: { id: 'media', name: 'Media', far: 900, near: 225, trees: 430, treeNear: 62, capNear: 200, capFar: 2400, bush: 75, people: 150, shadow: 1024, shR: 36, sky: 512, fx: 0.6, msaa: 2, post: 1, bloom: 0, blurN: 5, px: 1.4e6, livery: 1024 },
     baja: { id: 'baja', name: 'Baja', far: 640, near: 180, trees: 290, treeNear: 36, capNear: 90, capFar: 1300, bush: 44, people: 95, shadow: 0, sky: 512, fx: 0.35, msaa: 0, post: 0, bloom: 0, px: 0.9e6, livery: 512 }
   };
-  const CAMS = [{ id: 'lejana', name: 'Lejana', d: 7.3, h: 2.75, la: 6.4, ly: 0.95, fov: 55 }, { id: 'cercana', name: 'Cercana', d: 5.4, h: 2.05, la: 6, ly: 0.85, fov: 60 }, { id: 'capo', name: 'Capó', hood: 1, fov: 68 }, { id: 'aerea', name: 'Aérea', top: 1, d: 15, h: 19, la: 9, ly: 0, fov: 46 }];
-  RR.CAMS = CAMS;
+  const CAMS = [{ id: 'lejana', name: 'Lejana', d: 7.3, h: 2.75, la: 6.4, ly: 0.95, fov: 55 }, { id: 'cercana', name: 'Cercana', d: 5.4, h: 2.05, la: 6, ly: 0.85, fov: 60 }, { id: 'capo', name: 'Capó', hood: 1, fov: 68 }, { id: 'aerea', name: 'Aérea', top: 1, d: 15, h: 19, la: 9, ly: 0, fov: 46 }, { id: 'tele', name: 'Televisión', tele: 1, fov: 40 }];
+  RR.CAMS = CAMS; RR.CAMARAS = 4;                                          // la de televisión solo está en las repeticiones
   /* Encuadres de los menús: [ángulo respecto al morro, elevación, distancia, x, y, z de interés, fov] */
   const SHOTS = { menu: [0.50, 0.12, 7.4, 0, 0.95, 0, 40], garaje: [0.62, 0.15, 7.3, 0, 0.66, 0, 36], motor: [0.42, 0.34, 4.4, 0, 0.72, 1.15, 34], neumaticos: [1.02, 0.09, 3.6, 0.55, 0.40, 1.15, 34], suspension: [1.32, 0.05, 4.0, 0.4, 0.46, 0, 36], frenos: [1.25, 0.10, 3.0, 0.7, 0.36, 1.2, 32] };
 
@@ -19,7 +19,7 @@
     constructor(canvas) {
       this.cv = canvas; const R = this.R = new T3.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
       R.toneMapping = T3.CustomToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFSoftShadowMap; R.setClearColor('#101114', 1);
-      this.scene = new T3.Scene(); this.cam = new T3.PerspectiveCamera(55, 1, 0.15, 2200); this.q = RR.QUALITY.media; this.scale = this.ceil = 1; this.ft = 16.7; this.slow = this.fast = 0; this.w = this.h = 2; this.cars = []; this.shake = this.flash = 0; this.mode = 'nada'; this.camMode = 0; this.shiftX = this.shiftY = 0; this.effects = true; this.focus = new T3.Vector3(); this.lk = new T3.Vector3();
+      this.scene = new T3.Scene(); this.cam = new T3.PerspectiveCamera(55, 1, 0.15, 2200); this.q = RR.QUALITY.media; this.scale = this.ceil = 1; this.ft = 16.7; this.slow = this.fast = 0; this.w = this.h = 2; this.cars = []; this.ghosts = []; this.shake = this.flash = 0; this.mode = 'nada'; this.camMode = 0; this.shiftX = this.shiftY = 0; this.effects = true; this.focus = new T3.Vector3(); this.lk = new T3.Vector3();
       this.shot = SHOTS.menu.slice(); this.cur = SHOTS.menu.slice(); this.shotName = 'menu'; this.drag = 0; this.slide = 0; this.mt = 0;
       this.canPost = R.capabilities.isWebGL2 && (R.extensions.has('EXT_color_buffer_half_float') || R.extensions.has('EXT_color_buffer_float'));
       this.lost = false; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.onLost && this.onLost(); }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.onRestored && this.onRestored(); });
@@ -68,18 +68,35 @@
     }
 
     /* ---------- Carrera ---------- */
-    endRace() { for (const m of this.cars) m.dispose(); this.cars = []; if (this.ghost) { this.ghost.dispose(); this.ghost = null; } this.race = null; }
+    endRace() { for (const m of this.cars) m.dispose(); this.cars = []; this.setGhosts([]); this.race = null; }
     /** Prepara una carrera sobre el mundo ya cargado. Los coches que no cambian se reutilizan. */
-    async startRace(race, ghost, tick) {
+    async startRace(race, sombras, tick) {
       const old = this.cars; this.cars = []; this.world.reset(); this.fx.clear(); let k = 0;
       for (const c of race.cars) {
         const key = c.carId + '|' + c.paint + '|' + c.num, i = old.findIndex(m => m.key === key); let m;
         if (i >= 0) { m = old.splice(i, 1)[0]; m.repair(); m.wheels.forEach(h => { h.c = null; }); } else { m = new RR.CarMesh({ id: c.carId, paint: c.paint, num: c.num, env: this.world.env, size: c.me ? this.q.livery : 512 }); m.key = key; m.uni.dirtC.value.set('#7a5f42'); this.scene.add(m.root); if (tick) await tick(++k / race.cars.length); }
         m.entry = c; c.mesh = m; this.cars.push(m);
       }
-      for (const m of old) m.dispose(); if (this.menuCar) this.menuCar.root.visible = false; this.race = race; this.mode = 'carrera'; this.setGhost(ghost); this.cy = null; this.fin = 0; this.shake = this.flash = 0; this.sp0 = null; this.ac = 0; this.roll = 0; this.camY = null; this.camera(0.016, true); this.world.update(0.016, this.cam, this.focus, true);
+      for (const m of old) m.dispose(); if (this.menuCar) this.menuCar.root.visible = false; this.race = race; this.mode = 'carrera'; this.setGhosts(sombras); this.cy = null; this.tv = null; this.fin = 0; this.shake = this.flash = 0; this.sp0 = null; this.ac = 0; this.roll = 0; this.camY = null; this.camera(0.016, true); this.world.update(0.016, this.cam, this.focus, true);
     }
-    setGhost(g) { if (this.ghost && (!g || this.ghost.id !== g.car)) { this.ghost.dispose(); this.ghost = null; } this.ghostD = g; if (g && !this.ghost) { this.ghost = new RR.CarMesh({ id: g.car, ghost: true }); this.ghost.phys = RR.makePhysics(RR.specEvento(g.car), {}); this.scene.add(this.ghost.root); } }
+    /** Coches translúcidos que corren contigo, cada uno con su nombre. L: [{id, car, d, dt, time, name, paint, yo}] */
+    setGhosts(L) {
+      const key = L.map(g => g.id).join(); if (key === this.ghKey && this.ghosts.length === L.length) return; this.ghKey = key;
+      for (const g of this.ghosts) { this.scene.remove(g.m, g.tag); g.m.material.dispose(); g.tag.material.map.dispose(); g.tag.material.dispose(); }
+      this.ghosts = L.map(d => {
+        const P = RR.PAINTS[d.paint] || RR.PAINTS[0], claro = h => { const c = col(h); return c.r + c.g + c.b > 0.35; }, c = d.yo ? '#ffd877' : claro(P.a) ? P.a : P.b, m = new T3.Mesh(RR.ghostGeo(d.car), new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, depthWrite: false })); m.frustumCulled = false; m.renderOrder = 5;
+        const tag = new T3.Sprite(new T3.SpriteMaterial({ map: GX.rotulo(d.name, c), transparent: true, depthWrite: false, fog: false })); tag.renderOrder = 8; tag.center.set(0.5, 0); this.scene.add(m, tag); m.visible = tag.visible = false; return { d, m, tag, c, p: {} };
+      });
+    }
+    /** Mueve las sombras: se esfuman cuando te acercas para no taparte la carretera. */
+    moveGhosts(race, P) {
+      const t = race.state === 'parrilla' ? 0 : race.t, cp = this.cam.position, on = race.state === 'carrera'; race.sombras = this.ghosts;
+      for (const g of this.ghosts) {
+        const q = RR.ghostAt(g.d, t, g.p), ok = !!q && !q.end && on, d = ok ? Math.hypot(q.x - P.x, q.z - P.z) : 0; g.on = ok; g.m.visible = ok && d > 3.2 && d < 500; g.tag.visible = g.m.visible && d > 5; if (!g.m.visible) continue;
+        g.m.position.set(q.x, q.y, q.z); g.m.quaternion.set(q.qx, q.qy, q.qz, q.qw); const k = smooth(3, 14, d); g.m.material.opacity = 0.08 + (g.d.yo ? 0.26 : 0.34) * k;
+        const e = Math.hypot(q.x - cp.x, q.y - cp.y, q.z - cp.z), s = clamp(e * 0.036 * this.cam.fov / 55, 0.5, 9) * (this.w < this.h ? 1.15 : 1); g.tag.position.set(q.x, q.y + 1.15 + s * 0.25, q.z); g.tag.scale.set(s * g.tag.material.map.userData.k, s, 1); g.tag.material.opacity = 0.95 * smooth(5, 10, d) * (1 - smooth(260, 420, d));
+      }
+    }
     /** Compila sombreadores y sube texturas antes de empezar para evitar tirones. */
     warm() { const e = this.fx; e.puff(this.focus.x, this.focus.y, this.focus.z, 2, [1, 1, 1], 1, 0.01); e.update(0.001); e.flush(); this.R.compile(this.scene, this.cam); this.draw(); e.clear(); }
     shadowBlob() {
@@ -100,7 +117,7 @@
         if (d < 130 && bi < 8) { const g = race.T.ground(q.x, q.z, c.v.hint, G0), hh = clamp(1 - (q.y - c.v.p.cg - g.h) / 2.4, 0, 1); if (hh > 0.02) { Y.set(g.nx, g.ny, g.nz); Z.set(c.v.R[2], 0, c.v.R[8]); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); M.makeBasis(X.multiplyScalar(m.car.W * 1.42 * (0.7 + 0.3 * hh)), Y, Z.multiplyScalar(m.car.L * 1.24 * (0.7 + 0.3 * hh))); M.setPosition(q.x, g.h + 0.045, q.z); this.blob.setMatrixAt(bi++, M); } }
       }
       this.blob.count = bi; this.blob.instanceMatrix.needsUpdate = true;
-      if (this.ghost) { const g = this.ghostD && RR.ghostAt(this.ghostD, race.state === 'parrilla' ? 0 : race.t, GH); this.ghost.root.visible = !!g && !g.end && race.state === 'carrera' && Math.hypot(g.x - P.x, g.z - P.z) > 3.2; if (g) { g.p = this.ghost.phys; this.ghost.sync(g, g); this.ghost.m.paint.opacity = 0.12 + 0.24 * smooth(3, 14, Math.hypot(g.x - P.x, g.z - P.z)); } }
+      if (this.ghosts.length) this.moveGhosts(race, P);
       this.focus.set(P.x, P.y, P.z); w.update(paused ? 0 : dt, this.cam, this.focus); fx.flush();
       if (this.post) { const u = this.post.u, k = this.effects ? smooth(20, 58, v.speed) : 0; u.blur.value = damp(u.blur.value, this.fin ? 0 : k * 0.085 + (v.launch > 0 ? 0.03 : 0), 6, dt || 0.016); this.flash = Math.max(0, this.flash - dt * 2.2); u.flash.value = this.flash * 0.22; }
       this.R.toneMappingExposure = w.exp; this.draw();
@@ -125,14 +142,47 @@
     }
     backfire(c) { const v = c.v, S = c.mesh.g.S, L = v.p.L / 2, z0 = (v.p.b - v.p.a) / 2, R = v.R; for (const x of S.exh) { const y = v.p.car.ride + 0.085 - v.p.cg, z = -L - z0 - 0.10; this.fx.flame(v.x + R[0] * x + R[1] * y + R[2] * z, v.y + R[3] * x + R[4] * y + R[5] * z, v.z + R[6] * x + R[7] * y + R[8] * z, v.vx * 0.96, v.vz * 0.96); } RR.audio && RR.audio.pop(); }
 
+    /* ---------- Cámara de televisión: puestos fijos a pie de tramo ---------- */
+    puestos() {
+      const T = this.T; if (T.tvs) return T.tvs; const L = T.tvs = [], alto = T.cols.filter(q => q.h > 1.5 && q.rad < 12); let lado = 1;
+      for (let s = T.startS - 14; s < T.finishS + 40; s += 74) {
+        let best = null; for (const ds of [0, 16, -16]) for (const sd of [lado, -lado]) for (const off of [3.2, 6]) {
+          const i = T.wrap(Math.round((s + ds) / T.DS)), p = T.point(s + ds, sd * (T.hw[i] + off)), suelo = Math.max(T.heightAt(p.x, p.z), T.y[i] - 0.4), cerca = alto.filter(q => Math.hypot(q.x - p.x, q.z - p.z) < 85); if (cerca.some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.rad + 1.5) || (T.water != null && suelo < T.water)) continue;
+          for (const alt of [2.3, 4.2]) {
+            const y = suelo + alt; let c = (sd === lado ? 0 : 0.8) + Math.abs(ds) * 0.02 + (alt > 3 ? 0.6 : 0);
+            for (let u = -66; u <= 34; u += 7) {
+              const j = T.wrap(Math.round((s + ds + u) / T.DS)), dx = T.x[j] - p.x, dz = T.z[j] - p.z, l = Math.hypot(dx, dz) || 1, yj = T.y[j] + 0.8; let tapa = 0;
+              for (const q of cerca) { const a = ((q.x - p.x) * dx + (q.z - p.z) * dz) / l; if (a > 0 && a < l - 1 && Math.abs((q.x - p.x) * dz - (q.z - p.z) * dx) / l < Math.max(q.rad, 0.8)) { tapa = 1; break; } }
+              for (let k = 1; k < 9 && !tapa; k++) { const f = k / 9; if (T.heightAt(p.x + dx * f, p.z + dz * f) > y + (yj - y) * f) tapa = 1; } c += tapa;
+            }
+            if (!best || c < best.c) best = { c, s: s + ds, x: p.x, y, z: p.z };
+          }
+        }
+        if (!best) continue;
+        L.push(best); lado = -lado;
+      }
+      return L;
+    }
+    /** ¿Se ve el coche desde ese puesto, sin una loma en medio? */
+    alcanza(q, P) { for (let k = 1; k < 10; k++) { const f = k / 10; if (this.T.heightAt(q.x + (P.x - q.x) * f, q.z + (P.z - q.z) * f) > q.y + (P.y + 0.5 - q.y) * f) return false; } return true; }
+    /** Devuelve false si ningún puesto tiene buena vista: entonces manda la cámara de persecución. */
+    tele(P, sp, dt, snap) {
+      const L = this.puestos(), s = this.race.me.prog + this.T.startS, cam = this.cam, vale = o => o && s < o.s + 16 && s > o.s - 120; let q = this.tv; this.tvT = (this.tvT || 0) - dt;
+      if (!vale(q) || this.tvT <= 0) { this.tvT = 0.25; if (!vale(q) || !this.alcanza(q, P)) q = L.filter(vale).find(o => this.alcanza(o, P)) || null; }
+      const corte = snap || q !== this.tv; this.tv = q; if (!q) { if (corte) this.cy = this.camY = null; return false; }
+      const d = Math.hypot(P.x - q.x, P.y - q.y, P.z - q.z), pr = this.w < this.h ? 1.7 : 1, f = clamp(2 * Math.atan(3.1 * pr / Math.max(d, 4)) * 180 / Math.PI, 7 * pr, 58), v = this.race.player, ad = clamp(sp * 0.05, 0, 1.6), h = Math.hypot(v.vx, v.vz) || 1;
+      V2.set(P.x + v.vx / h * ad, P.y + 0.35, P.z + v.vz / h * ad); if (corte) { this.lk.copy(V2); cam.fov = f; } else { this.lk.lerp(V2, 1 - Math.exp(-14 * dt)); cam.fov = damp(cam.fov, f, 5, dt); } cam.position.set(q.x, q.y, q.z); cam.up.set(0, 1, 0); cam.lookAt(this.lk); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return true;
+    }
+
     /* ---------- Cámara de carrera ---------- */
     camera(dt, snap) {
-      const race = this.race, v = race.player, P = race.pose(race.me), C = CAMS[this.camMode], cam = this.cam, T = race.T; this.focus.set(P.x, P.y, P.z);
+      let C = CAMS[this.camMode]; const race = this.race, v = race.player, P = race.pose(race.me), cam = this.cam, T = race.T; this.focus.set(P.x, P.y, P.z);
       const hd = Math.atan2(2 * (P.qx * P.qz + P.qw * P.qy), 1 - 2 * (P.qx * P.qx + P.qy * P.qy)), sp = v.speed, k = this.shake; this.shake = Math.max(0, k - dt * (1.6 + k * 2.4)); this.sT = (this.sT || 0) + dt;
       const rough = race.state === 'carrera' && v.grounded ? sat(sp / 45) * (RR.SURF[v.w[0].surf].rough > 0.012 ? 0.022 : 0.008) : 0, sh = (f, a) => (Math.sin(this.sT * f) + Math.sin(this.sT * f * 1.73 + a)) * 0.5, q = this.effects ? k * k * 0.45 + rough : k * k * 0.1;
       if (race.state === 'meta') {                                       // llegada: órbita alrededor del coche
         this.fin += dt; const a = hd + 0.62 + this.fin * 0.10, d = 6.8, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d, s = snap ? 1 : 1 - Math.exp(-2.4 * dt); cam.position.lerp(V1.set(x, Math.max(P.y + 1.5, T.heightAt(x, z) + 0.7), z), s); this.lk.lerp(V2.set(P.x, P.y + 0.35, P.z), 1 - Math.exp(-7 * dt)); cam.up.set(0, 1, 0); cam.lookAt(this.lk); cam.fov = damp(cam.fov, this.fov(44), 2, dt); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return;
       }
+      if (C.tele) { if (this.tele(P, sp, dt, snap)) return; C = CAMS[0]; }
       if (C.hood) {
         const x = P.qx, y = P.qy, z = P.qz, w = P.qw, R0 = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], yy = 0.86, zz = 0.30, la = clamp(v.beta, -0.5, 0.5) * 0.35;
         cam.position.set(P.x + R0[1] * yy + R0[2] * zz, P.y + R0[4] * yy + R0[5] * zz, P.z + R0[7] * yy + R0[8] * zz); this.lk.set(cam.position.x + (R0[2] * Math.cos(la) + R0[0] * Math.sin(la)) * 12, cam.position.y + R0[5] * 12 - 0.35, cam.position.z + (R0[8] * Math.cos(la) + R0[6] * Math.sin(la)) * 12); cam.up.set(R0[1] * 0.6, 1, R0[7] * 0.6).normalize(); this.cy = hd;

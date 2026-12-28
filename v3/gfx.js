@@ -98,6 +98,11 @@
   GX.tex = (c, o) => { const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 4; Object.assign(t, o || {}); return t; };
 
   /* ---------- Escudo de la comunidad ---------- */
+  /** Rótulo con un nombre para flotar sobre un coche; userData.k es su proporción. */
+  GX.rotulo = (t, color) => {
+    const c = GX.canvas(8, 72), g = c.getContext('2d'), F = GX.font(40, 800); g.font = F; const w = Math.ceil(Math.min(420, g.measureText(t).width)) + 34; c.width = w; g.font = F; g.fillStyle = '#101114d0'; g.beginPath(); g.moveTo(12, 8); g.lineTo(w, 8); g.lineTo(w - 12, 58); g.lineTo(0, 58); g.fill(); g.fillStyle = color; g.fillRect(0, 58, w - 12, 5); g.fillStyle = '#fff6e0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, 35, 420);
+    const q = GX.tex(c); q.userData = { k: w / 72 }; return q;
+  };
   GX.shield = null;
   GX.loadShield = () => new Promise(res => { const i = new Image(), t = setTimeout(res, 6000); i.onload = () => { clearTimeout(t); GX.shield = i; res(); }; i.onerror = () => { clearTimeout(t); res(); }; i.src = 'img/escudo.webp'; });
   /** Dibuja el escudo centrado en (x, y) con altura h; borde: lo perfila en crema para fondos difíciles. */

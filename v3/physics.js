@@ -5,7 +5,7 @@
    Paso fijo de 1/240 s. Sin dependencias gráficas. */
 (function (root) {
   'use strict';
-  const RR = root.RR = root.RR || {}, U = RR.U;
+  const RR = root.RR = root.RR || {}, U = RR.U, Math = RR.DM;      // cuentas idénticas en todos los navegadores
   const { clamp, lerp, smooth, sat } = U;
   const G = 15;                   // más que la real: saltos con peso, sin flotar
   RR.G = G; RR.DT = 1 / 240;
@@ -63,7 +63,7 @@
       const a = Math.min(p.a0, tr, p.pw / Math.max(v, 3)) * (sh > 0 ? 0.45 : 1) - p.cd * v * v; sh -= 0.01;
       v += a * 0.01; t += 0.01; if (!t100 && v >= 100 / 3.6) t100 = t; if (t > 12 && a < 0.03) break;
     }
-    const brake = (100 / 3.6) ** 2 / (2 * (A.brk * p.brkK + 2.6));
+    const brake = (100 / 3.6) * (100 / 3.6) / (2 * (A.brk * p.brkK + 2.6));
     const o = { vmax: v * 3.6, t100, brake, grip: (p.gripL + p.gripT) / 2, stab: p.stab, mass: p.m, cv: p.cv };
     const n = (x, a, b) => clamp((x - a) / (b - a), 0.05, 1);
     o.bars = { vmax: n(o.vmax, 138, 232), t100: n(-o.t100, -3.5, -1.8), brake: n(-o.brake, -36, -21), grip: n(o.grip, 0.84, 1.34), stab: n(o.stab, 0.2, 1), mass: n(-o.mass, -1400, -650) };

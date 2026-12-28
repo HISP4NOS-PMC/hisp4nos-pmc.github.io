@@ -246,18 +246,26 @@
   }
 
   /* ---------- Instancia de coche ---------- */
+  /** Coche entero en una sola malla, solo la forma: para las sombras de otros pilotos. */
+  const GHG = {};
+  RR.ghostGeo = id => {
+    if (GHG[id]) return GHG[id]; const g = RR.carGeometry(id), car = g.car, p = RR.makePhysics(RR.specEvento(id), {}), zc = (p.a - p.b) / 2, out = [];
+    const mete = (geo, x, y, z, esp) => { if (!geo) return; const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count; for (let k = 0; k < n; k += 3) for (const e of esp ? [0, 2, 1] : [0, 1, 2]) { const i = I ? I.getX(k + e) : k + e; out.push(P.getX(i) * (esp ? -1 : 1) + x, P.getY(i) + y, P.getZ(i) + z); } };
+    for (const k of ['paint', 'glass', 'trim', 'lights', 'bf', 'br', 'wing', 'hood']) mete(g[k], 0, -p.cg, zc); for (let i = 0; i < 4; i++) mete(g.wheel, (i & 1 ? -1 : 1) * (car.track / 2 + 0.03), -p.cg + g.wr, zc + (i < 2 ? car.wb / 2 : -car.wb / 2), i & 1);
+    const q = GHG[id] = new T3.BufferGeometry(); q.setAttribute('position', new T3.Float32BufferAttribute(out, 3)); return q;
+  };
+
   class CarMesh {
-    /** o: {id, paint (índice), num, env, size, ghost} */
+    /** o: {id, paint (índice), num, env, size} */
     constructor(o) {
       const g = this.g = RR.carGeometry(o.id), car = this.car = g.car; this.o = o; this.id = o.id;
       this.root = new T3.Group(); this.body = new T3.Group(); this.root.add(this.body);
       this.uni = { dirt: { value: 0 }, dirtC: { value: new T3.Color('#8a6a44') } };
       this.li = { value: new T3.Vector4(0.25, 0.25, 0, 0) };
-      const env = o.env || null, gh = o.ghost;
-      this.tex = gh ? null : livery(o.id, RR.PAINTS[o.paint || 0], o.num || 1, o.size || 1024);
+      const env = o.env || null;
+      this.tex = livery(o.id, RR.PAINTS[o.paint || 0], o.num || 1, o.size || 1024);
       const M = this.m = {};
-      if (gh) { M.paint = M.glass = M.trim = M.lights = M.wheel = new T3.MeshBasicMaterial({ color: '#ffd877', transparent: true, opacity: 0.26, depthWrite: false }); }
-      else {
+      {
         M.paint = dirty(new T3.MeshStandardMaterial({ map: this.tex, roughness: 0.46, metalness: 0.0, envMap: env, envMapIntensity: 0.55 }), this.uni, 1);
         M.glass = dirty(new T3.MeshStandardMaterial({ color: '#0d131b', roughness: 0.16, metalness: 0.25, envMap: env, envMapIntensity: 0.85 }), this.uni, 0.72);
         M.trim = dirty(new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05, envMap: env, envMapIntensity: 0.45 }), this.uni, 1.1);
@@ -272,11 +280,11 @@
         };
         M.lights.customProgramCacheKey = () => 'luces';
       }
-      const mk = (geo, m, nm) => { if (!geo) return null; const q = new T3.Mesh(geo, m); q.castShadow = !gh; q.receiveShadow = false; q.name = nm; this.body.add(q); return q; };
+      const mk = (geo, m, nm) => { if (!geo) return null; const q = new T3.Mesh(geo, m); q.castShadow = true; q.receiveShadow = false; q.name = nm; this.body.add(q); return q; };
       this.parts = { paint: mk(g.paint, M.paint, 'paint'), glass: mk(g.glass, M.glass, 'glass'), trim: mk(g.trim, M.trim, 'trim'), lights: mk(g.lights, M.lights, 'lights'), bf: mk(g.bf, g.bumpPaint ? M.paint : M.trim, 'bf'), br: mk(g.br, g.bumpPaint ? M.paint : M.trim, 'br'), wing: mk(g.wing, M.paint, 'wing'), hood: mk(g.hood, M.paint, 'hood') };
       this.wheels = [];
       const tw = car.track, wb = car.wb;
-      for (let i = 0; i < 4; i++) { const h = new T3.Group(), w = new T3.Mesh(g.wheel, M.wheel); w.castShadow = !gh; if (i & 1) w.scale.x = -1; w.rotation.order = 'YXZ'; h.add(w); h.position.set((i & 1 ? -1 : 1) * (tw / 2 + 0.02), car.r, i < 2 ? wb / 2 : -wb / 2); this.root.add(h); this.wheels.push({ h, w }); }
+      for (let i = 0; i < 4; i++) { const h = new T3.Group(), w = new T3.Mesh(g.wheel, M.wheel); w.castShadow = true; if (i & 1) w.scale.x = -1; w.rotation.order = 'YXZ'; h.add(w); h.position.set((i & 1 ? -1 : 1) * (tw / 2 + 0.02), car.r, i < 2 ? wb / 2 : -wb / 2); this.root.add(h); this.wheels.push({ h, w }); }
       this.lost = {}; this.dmg = 0; this.own = false;
     }
     /** Coloca el modelo según la física. */
@@ -294,7 +302,7 @@
     ownGeo() { if (this.own) return; this.own = true; for (const k in this.parts) { const m = this.parts[k]; if (!m) continue; const u = m.geometry.userData; m.geometry = m.geometry.clone(); m.geometry.userData = u; m.geometry.attributes.position = m.geometry.attributes.position.clone(); m.geometry.userData = { ...u, base: m.geometry.attributes.position.array.slice() }; } }
     /** Abolla la chapa cerca de un punto local (lx, lz normalizados) con fuerza k 0-1. */
     dent(lx, lz, k, seed) {
-      if (this.o.ghost) return; this.ownGeo(); const c = this.car, r = U.rng(seed || (Math.random() * 1e9) | 0);
+      this.ownGeo(); const c = this.car, r = U.rng(seed || (Math.random() * 1e9) | 0);
       const px = lx * c.W * 0.52, pz = lz * c.L * 0.5, py = r.range(0.42, 0.72), R = 0.55 + k * 0.75, amt = Math.min(0.30, 0.05 + k * 0.42), nz = U.noise2((r() * 1e6) | 0);
       for (const key in this.parts) {
         const m = this.parts[key]; if (!m || this.lost[key]) continue; const P = m.geometry.attributes.position, A = P.array, B = m.geometry.userData.base; let ch = false;

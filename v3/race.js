@@ -2,14 +2,17 @@
    numeradas, progreso, posiciones, vueltas, estilo, recuperación, fantasma y resultado. Sin gráficos. */
 (function (root) {
   'use strict';
-  const RR = root.RR = root.RR || {}, U = RR.U;
+  const RR = root.RR = root.RR || {}, U = RR.U, Math = RR.DM;      // cuentas idénticas en todos los navegadores
   const { clamp, lerp, smooth, sat } = U;
   const RUB = [[-0.11, 0.02], [-0.055, 0.035], [-0.02, 0.03], [0, 0.015]];
   const LAUNCH = [0.58, 0.82];
   RR.LAUNCH = LAUNCH; RR.PENALTY = 3;
+  const SUAVE = 1 - Math.exp(-20 / 60), QS = 40, QG = 15;          // respuesta del volante analógico y finura de los mandos
+  RR.QS = QS; RR.QG = QG;
 
   class Race {
-    /** o: {track, mode, car, up, paint, diff, rivals:[{name, car, up, pace, aggr, paint}], opt, dmg, ghost, best} */
+    /** o: {track, mode, car, up, paint, diff, rivals:[{name, car, up, pace, aggr, paint}], opt, dmg, ghost, best, cinta, graba}
+        cinta: mandos grabados que conducen en lugar del jugador · graba: objeto con pon(...) que los va guardando */
     constructor(o) {
       this.o = o; const T = this.T = o.track; this.mode = o.mode; this.t = 0; this.state = 'parrilla'; this.count = 3.6; this.acc = 0;
       for (const q of T.cols) q.dead = !!q.off;                      // el tramo se reutiliza entre intentos
@@ -38,6 +41,40 @@
       this.step25 = 25; this.splits = []; this.nextSplit = 25; this.delta = null;
       this.rec = this.free ? [] : null; this.recT = 0;
       this.auto = null; this.fade = 0; this.updatePos();
+      /* Mandos: el juego deja en raw lo que se pulsa {k: 0 teclas, 1 táctil, 2 mando · st · gas · fr · hb · man} y cada paso
+         lo suaviza por su cuenta. Así la carrera no depende de los fotogramas y se puede repetir exacta. */
+      this.raw = null; this.mano = { s: 0, t: 0, b: 0 }; this.q = { k: 0, st: 0, gas: 0, fr: 0, hb: 0, man: 0 }; this.cola = []; this.cinta = o.cinta || null; this.graba = o.graba || null; this.n = 0; this.espera = o.espera == null ? 1.4 : o.espera;
+      if (this.free) this.asienta();
+    }
+    /** Contra el crono el coche sale siempre del mismo estado, posado en la línea, esperes lo que esperes. */
+    asienta() { const v = this.player; for (let i = 0; i < 90; i++) { for (let k = 0; k < 4; k++) v.step(RR.DT); v.collide(RR.DT * 4); } v.ev.length = 0; }
+    /** Acción suelta: 1 sube marcha, 2 baja marcha, 4 vuelve a la pista. Se aplica en el paso siguiente. */
+    pide(a) { this.cola.push(a); }
+    /** Aplica los mandos de este paso, vengan del jugador o de una grabación, y los guarda si se está grabando. */
+    mandos(h) {
+      const v = this.player, m = this.mano, q = this.q, run = this.free && this.state === 'carrera'; let ac = 0;
+      if (this.cinta) { if (run) ac = this.cinta.lee(this.n, q); }
+      else {
+        const r = this.raw, igual = q.k === r.k && r.k > 0 && (this.n & 1); if (!igual) { q.st = r.st; q.gas = r.gas; q.fr = r.fr; } q.k = r.k; q.hb = r.hb; q.man = r.man;      // los mandos analógicos se leen 30 veces por segundo
+        if (this.cola.length) { ac = this.cola.shift(); if (ac === 4 && this.state !== 'carrera') ac = 0; } if (run && this.graba) this.graba.pon(q, ac);
+      }
+      if (run) this.n++;
+      v.manual = !!q.man; if (ac === 1) { if (v.manual && !v.rev) v.shift(v.gear + 1); } else if (ac === 2) { if (v.manual) v.shift(v.gear - 1); } else if (ac === 4) this.recover('Recuperado');
+      this.volante(h, q, v.speed); m.t += clamp(q.gas / QG - m.t, -12 * h, 9 * h); m.b += clamp(q.fr / QG - m.b, -14 * h, 10 * h);
+      const i = v.input; i.steer = clamp(m.s, -1, 1); i.thr = m.t; i.brk = m.b; i.hb = q.hb;
+    }
+    volante(h, q, sp) {
+      const m = this.mano, x = q.st / QS;
+      if (q.k === 1) m.s += (x - m.s) * SUAVE; else if (q.k === 2) m.s += clamp(x - m.s, -9 * h, 9 * h);
+      else { const d = Math.sign(x), r = d === 0 ? 9 : d !== Math.sign(m.s) && Math.abs(m.s) > 0.02 ? 13 : lerp(7.5, 6, smooth(8, 45, sp)); m.s += clamp(d - m.s, -r * h, r * h); }
+    }
+    /** Contra el crono: parado en la línea hasta pisar el gas. Devuelve false mientras espera. */
+    linea(h) {
+      const v = this.player, c = this.cinta, r = this.raw, m = this.mano; let go;
+      if (c) go = (this.espera -= h) <= 0; else if (r) { this.volante(h, r, 0); this.cola.length = 0; go = r.gas > 1; } else go = v.input.thr > 0.12;
+      if (!go) { if (r) v.steer += clamp(m.s * 0.52 - v.steer, -8 * h, 8 * h); return false; }
+      v.steer = 0; if (c) m.s = c.s0 / 20; else if (r) { m.s = Math.round(m.s * 20) / 20; if (this.graba) this.graba.s0 = Math.round(m.s * 20); } m.t = m.b = 0;
+      this.state = 'carrera'; this.t = 0; v.hold = false; this.ev.push({ t: 'sale' }); return true;
     }
     /** Avanza la simulación con el tiempo del fotograma. */
     update(dt) {
@@ -48,9 +85,9 @@
     tick(h) {
       const T = this.T, cars = this.cars;
       for (const c of cars) { const v = c.v, p = c.prev || (c.prev = {}); p.x = v.x; p.y = v.y; p.z = v.z; p.qx = v.qx; p.qy = v.qy; p.qz = v.qz; p.qw = v.qw; }
-      if (this.free && this.state === 'parrilla') {                  // contra el crono: el tiempo arranca al pisar el gas
-        if (this.player.input.thr > 0.12) { this.state = 'carrera'; this.t = 0; this.player.hold = false; this.ev.push({ t: 'sale' }); }
-      } else if (this.state === 'parrilla' || this.state === 'cuenta') {
+      const sale = this.free && this.state === 'parrilla'; if (sale && !this.linea(h)) return;      // el tiempo arranca al pisar el gas
+      if ((this.raw || this.cinta) && this.state !== 'meta') this.mandos(h);
+      if (sale) { /* este paso ya cuenta como carrera, con el crono a cero */ } else if (this.state === 'parrilla' || this.state === 'cuenta') {
         const c0 = this.count; this.count -= h; if (this.state === 'parrilla') { this.state = 'cuenta'; }
         for (const n of [3, 2, 1]) if (c0 > n && this.count <= n) this.ev.push({ t: 'luz', n });
         if (this.count <= 0) {
@@ -124,7 +161,7 @@
     recover(why, g) {
       const c = this.me, pen = this.free && this.state === 'carrera'; if (this.state !== 'carrera') return;
       if (g) { const T = this.T; c.idx -= Math.max(0, Math.round((c.prog - (g.s - T.startS + Math.floor(this.gate / T.gates.length) * T.len)) / T.DS)) + 12; c.pi = T.wrap(g.i - 12); }
-      if (pen) { this.t += RR.PENALTY; this.pen += RR.PENALTY; } this.respawn(c); this.ev.push({ t: 'vuelve', m: why, pen: pen ? RR.PENALTY : 0 });
+      if (pen) { this.t += RR.PENALTY; this.pen += RR.PENALTY; } this.respawn(c); if (pen && this.rec) { const v = c.v; for (let k = 0; k < RR.PENALTY * 10; k++) this.rec.push(v.x, v.y, v.z, v.qx, v.qy, v.qz, v.qw); } this.ev.push({ t: 'vuelve', m: why, pen: pen ? RR.PENALTY : 0 });
     }
     finish() {
       this.bankDrift(); this.state = 'meta'; this.updatePos();
@@ -195,8 +232,8 @@
     if (n < 2) return null;
     o.x = lerp(d[a], d[b], u); o.y = lerp(d[a + 1], d[b + 1], u); o.z = lerp(d[a + 2], d[b + 2], u);
     let s = 0; for (let k = 3; k < 7; k++) s += d[a + k] * d[b + k]; s = s < 0 ? -1 : 1;
-    const q = [3, 4, 5, 6].map(k => lerp(d[a + k], d[b + k] * s, u)), l = Math.hypot(...q) || 1;
-    o.qx = q[0] / l; o.qy = q[1] / l; o.qz = q[2] / l; o.qw = q[3] / l; o.end = f >= n - 1.01; return o;
+    const x = lerp(d[a + 3], d[b + 3] * s, u), y = lerp(d[a + 4], d[b + 4] * s, u), z = lerp(d[a + 5], d[b + 5] * s, u), w = lerp(d[a + 6], d[b + 6] * s, u), l = Math.hypot(x, y, z, w) || 1;
+    o.qx = x / l; o.qy = y / l; o.qz = z / l; o.qw = w / l; o.end = f >= n - 1.01; return o;
   };
 
   /** Cinco rivales con carrocerías distintas y una mecánica como la tuya de serie: igualan solo parte de tus mejoras, así que mejorar se nota. */

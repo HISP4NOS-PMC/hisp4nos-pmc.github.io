@@ -1,17 +1,17 @@
 /* HISPANOS RALLY — mandos: teclado, pantalla táctil (botones, volante o deslizar) y mando de consola. */
 (function () {
   'use strict';
-  const RR = window.RR, U = RR.U, { clamp, lerp, smooth } = U;
+  const RR = window.RR, U = RR.U, { clamp } = U;
   const KEYS = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'freno', ArrowDown: 'freno', KeyA: 'izq', ArrowLeft: 'izq', KeyD: 'der', ArrowRight: 'der', Space: 'mano', KeyE: 'sube', KeyQ: 'baja' };
-  const ONCE = { Escape: 'pausa', KeyP: 'pausa', KeyR: 'reinicia', KeyF: 'recupera', KeyC: 'camara', KeyM: 'musica' };
+  const ONCE = { Escape: 'pausa', KeyP: 'para', KeyR: 'reinicia', KeyF: 'recupera', KeyC: 'camara', KeyM: 'musica' };
 
   class Input {
     constructor(app) {
-      this.app = app; this.k = {}; this.t = { gas: false, freno: false, mano: false, izq: false, der: false, sube: false, baja: false }; this.ptr = new Map(); this.an = 0; this.useAn = false; this.steer = 0; this.thr = 0; this.brk = 0; this.on = false; this.cb = {}; this.wheelA = 0; this.gp = null; this.gpPrev = {}; this.slideO = null;
+      this.app = app; this.k = {}; this.t = { gas: false, freno: false, mano: false, izq: false, der: false, sube: false, baja: false }; this.ptr = new Map(); this.an = 0; this.useAn = false; this.falsas = 0; this.on = false; this.cb = {}; this.wheelA = 0; this.gp = null; this.gpPrev = {}; this.slideO = null;
       addEventListener('keydown', e => {
         if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
         const a = ONCE[e.code]; if (a && !e.repeat) { if (this.fire(a)) e.preventDefault(); }
-        const q = KEYS[e.code]; if (q && this.on) { this.k[q] = true; this.touched = false; e.preventDefault(); if (!e.repeat && (q === 'sube' || q === 'baja')) this.fire(q); }
+        const q = KEYS[e.code]; if (q && this.on) { if (!e.isTrusted) this.falsas++; this.k[q] = true; this.touched = false; e.preventDefault(); if (!e.repeat && (q === 'sube' || q === 'baja')) this.fire(q); }
       });
       addEventListener('keyup', e => { const q = KEYS[e.code]; if (q) this.k[q] = false; });
       addEventListener('blur', () => this.clear()); this.buildTouch();
@@ -30,7 +30,7 @@
         <div class="t-ped"><div class="t-b t-mano" data-t="mano"><span>Freno de mano</span></div><div class="t-b t-freno" data-t="freno"><span>Freno</span></div><div class="t-b t-gas" data-t="gas"><span>Gas</span></div></div>
         <div class="t-marcha"><div class="t-b" data-t="baja">−</div><div class="t-b" data-t="sube">+</div></div>`;
       this.btn = [...el.querySelectorAll('[data-t]')]; this.wheel = el.querySelector('#t-rueda'); this.slide = el.querySelector('#t-desliza');
-      const down = e => { if (!this.on) return; if (e.target.closest && e.target.closest('button')) return; this.touched = true; const p = this.pos(e); this.ptr.set(e.pointerId, { x: p[0], y: p[1], x0: p[0], y0: p[1], kind: this.kind(p) }); this.evalTouch(true); e.preventDefault(); };
+      const down = e => { if (!this.on) return; if (!e.isTrusted) this.falsas++; if (e.target.closest && e.target.closest('button')) return; this.touched = true; const p = this.pos(e); this.ptr.set(e.pointerId, { x: p[0], y: p[1], x0: p[0], y0: p[1], kind: this.kind(p) }); this.evalTouch(true); e.preventDefault(); };
       const move = e => { const q = this.ptr.get(e.pointerId); if (!q) return; const p = this.pos(e); q.x = p[0]; q.y = p[1]; this.evalTouch(); };
       const up = e => { if (this.ptr.delete(e.pointerId)) this.evalTouch(); };
       const hud = document.getElementById('hud'); hud.addEventListener('pointerdown', down); addEventListener('pointermove', move, { passive: true }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -62,18 +62,19 @@
       if (o.l) o.st = 1; if (o.r) o.st = -1; const P = this.gpPrev, hit = k => o[k] > 0.5 && !(P[k] > 0.5); if (this.on) { if (hit('start')) this.fire('pausa'); if (hit('y')) this.fire('recupera'); if (hit('x')) this.fire('camara'); if (hit('rb')) this.fire('sube'); if (hit('lb')) this.fire('baja'); } else { if (hit('start') || hit('a')) this.fire('nav-ok'); if (hit('u') || hit('l')) this.fire('nav-prev'); if (hit('d') || hit('r')) this.fire('nav-next'); if (hit('b') || o.hb && !P.hb && !o.a) this.fire('nav-back'); }
       this.gpPrev = o; if (o.gas > 0.1 || o.fr > 0.1 || Math.abs(o.st) > 0.1) this.padUsed = performance.now(); return o;
     }
-    /** Actualiza los mandos del coche del jugador. */
-    update(dt, v) {
-      const k = this.k, t = this.t, g = this.pollPad(), padOn = g && performance.now() - (this.padUsed || -1e9) < 4000; let st;
-      const dir = (k.izq || t.izq ? 1 : 0) - (k.der || t.der ? 1 : 0), sp = v.speed;
-      if (padOn && !dir && !this.useAn) st = this.steer = this.steer + clamp(g.st - this.steer, -9 * dt, 9 * dt);
-      else if (this.useAn) { const x = -Math.sign(this.an) * Math.pow(Math.abs(this.an), 1.22); this.steer += (x - this.steer) * (1 - Math.exp(-20 * dt)); st = this.steer; }
-      else { const r = dir === 0 ? 9 : Math.sign(dir) !== Math.sign(this.steer) && Math.abs(this.steer) > 0.02 ? 13 : lerp(7.5, 6, smooth(8, 45, sp)); this.steer += clamp(dir - this.steer, -r * dt, r * dt); st = this.steer; }
-      let gas = k.gas || t.gas ? 1 : 0, fr = k.freno || t.freno ? 1 : 0, hb = k.mano || t.mano ? 1 : 0; if (padOn) { gas = Math.max(gas, g.gas); fr = Math.max(fr, g.fr); hb = Math.max(hb, g.hb); }
-      if (this.autoGas && this.showTouch && !fr && !(hb && sp < 1)) gas = 1;
-      this.thr += clamp(gas - this.thr, -12 * dt, 9 * dt); this.brk += clamp(fr - this.brk, -14 * dt, 10 * dt);
-      const i = v.input; i.steer = clamp(st, -1, 1); i.thr = this.thr; i.brk = this.brk; i.hb = hb;
-      if (this.mode === 'volante' && this.showTouch) { const a = -st * 88; if (Math.abs(a - this.wheelA) > 0.4) { this.wheelA = a; this.wheel.firstElementChild.style.transform = `rotate(${a.toFixed(1)}deg)`; } }
+    /** Valor analógico entero: se mueve solo si cambia de verdad, para no grabar el temblor del dedo. */
+    fino(antes, x, tope) { const r = Math.round(x); return r === 0 || Math.abs(r) === tope || Math.abs(x - antes) >= 1 ? r : antes; }
+    /** Lee lo que se está pulsando y lo deja en race.raw; la carrera lo suaviza paso a paso y lo graba. */
+    update(race) {
+      const k = this.k, t = this.t, g = this.pollPad(), v = race.player, R = race.raw || (race.raw = { k: 0, st: 0, gas: 0, fr: 0, hb: 0, man: 0 }), padOn = g && performance.now() - (this.padUsed || -1e9) < 4000, S = RR.QS, Q = RR.QG;
+      const dir = (k.izq || t.izq ? 1 : 0) - (k.der || t.der ? 1 : 0), an = R.k;
+      if (padOn && !dir && !this.useAn) { R.k = 2; R.st = this.fino(an === 2 ? R.st : 999, g.st * S, S); }
+      else if (this.useAn) { R.k = 1; R.st = this.fino(an === 1 ? R.st : 999, -Math.sign(this.an) * Math.pow(Math.abs(this.an), 1.22) * S, S); }
+      else { R.k = 0; R.st = dir * S; }
+      let gas = k.gas || t.gas ? Q : 0, fr = k.freno || t.freno ? Q : 0, hb = k.mano || t.mano ? 1 : 0; if (padOn) { if (!gas) gas = this.fino(R.gas, g.gas * Q, Q); if (!fr) fr = this.fino(R.fr, g.fr * Q, Q); if (g.hb > 0.3) hb = 1; }
+      if (this.autoGas && this.showTouch && !fr && !(hb && v.speed < 1)) gas = Q;
+      R.gas = gas; R.fr = fr; R.hb = hb; R.man = this.manual ? 1 : 0;
+      if (this.mode === 'volante' && this.showTouch) { const a = -race.mano.s * 88; if (Math.abs(a - this.wheelA) > 0.4) { this.wheelA = a; this.wheel.firstElementChild.style.transform = `rotate(${a.toFixed(1)}deg)`; } }
     }
   }
   RR.Input = Input;
@@ -81,7 +82,7 @@
   /* ---------- Iconos propios ---------- */
   const I = {
     izq: '<path d="M15 4 6 12l9 8z"/>', der: '<path d="m9 4 9 8-9 8z"/>', pausa: '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>', camara: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4" fill="#000"/>', recoloca: '<path d="M12 4a8 8 0 1 0 7.6 10.5h-2.8A5.4 5.4 0 1 1 12 6.6c1.5 0 2.8.6 3.8 1.6L13 11h8V3l-3.3 3.3A8 8 0 0 0 12 4z"/>',
-    estrella: '<path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6z"/>', reinicia: '<path d="M12 4a8 8 0 1 0 7.6 10.5h-2.8A5.4 5.4 0 1 1 12 6.6c1.500 0 2.800.600 3.800 1.600L13 11h8V3l-3.300 3.300A8 8 0 0 0 12 4z"/>', bandera: '<path d="M4 2h2.600v20H4zM8 3h12l-3 5 3 5H8z"/>', coche: '<path d="M5 11 7 5h10l2 6 2 1.500V19h-3v-2H6v2H3v-6.500zm2.600-.500h8.800L15.500 7.200h-7z"/>', ajustes: '<path d="M3 6h9v2.600H3zM15 4h2.600v6.600H15zM19 6h2v2.600h-2zM3 15.400h3V18H3zM8 13.400h2.600V20H8zM12.500 15.400H21V18h-8.500z"/>', candado: '<path d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2.6 0h4.8V7a2.4 2.4 0 0 0-4.8 0z"/>', moneda: '<circle cx="12" cy="12" r="10"/><path d="M15.6 8.6A4.8 4.8 0 1 0 15.6 15.4" fill="none" stroke="#000" stroke-width="2.4"/>', si: '<path d="m4 12.5 2.8-2.8 3.4 3.4L17.6 5.700l2.800 2.800L10.200 18.700z"/>', completa: '<path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/>', girar: '<path d="M4 8h9v13H4zm2.200 2.200v8.600h4.600v-8.600zM14 3a7 7 0 0 1 7 7h-2.400A4.600 4.600 0 0 0 14 5.400V8l-4-3.800L14 .400z"/>', atras: '<path d="M20 10.500H9l4.500-4.700-2.200-2.200L3 12l8.300 8.400 2.200-2.200L9 13.500h11z"/>', copa: '<path d="M6 3h12v2h4c0 4.500-1.800 7-4.800 7.500A6 6 0 0 1 13.500 15v3H17v3H7v-3h3.500v-3a6 6 0 0 1-3.700-2.500C3.800 12 2 9.500 2 5h4zm-1.500 4c.3 1.600.8 2.500 1.700 3A12 12 0 0 1 6 7zm15 0H18a12 12 0 0 1-.2 3c.9-.5 1.400-1.400 1.700-3z"/>', reloj: '<path d="M9 1h6v3H9zM12 5a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zm-1.300 3.500v6h2.600v-6z"/>', llave: '<path d="M21 6.500 17.500 10 14 6.500 17.500 3A6 6 0 0 0 10 10.600L2.500 18.100 5.900 21.500 13.400 14A6 6 0 0 0 21 6.500z"/>'
+    ver: '<path d="M6 3.500 20.500 12 6 20.500z"/>', estrella: '<path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6z"/>', reinicia: '<path d="M12 4a8 8 0 1 0 7.6 10.5h-2.8A5.4 5.4 0 1 1 12 6.6c1.500 0 2.800.600 3.800 1.600L13 11h8V3l-3.300 3.300A8 8 0 0 0 12 4z"/>', bandera: '<path d="M4 2h2.600v20H4zM8 3h12l-3 5 3 5H8z"/>', coche: '<path d="M5 11 7 5h10l2 6 2 1.500V19h-3v-2H6v2H3v-6.500zm2.600-.500h8.800L15.500 7.200h-7z"/>', ajustes: '<path d="M3 6h9v2.600H3zM15 4h2.600v6.600H15zM19 6h2v2.600h-2zM3 15.400h3V18H3zM8 13.400h2.600V20H8zM12.500 15.400H21V18h-8.500z"/>', candado: '<path d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2.6 0h4.8V7a2.4 2.4 0 0 0-4.8 0z"/>', moneda: '<circle cx="12" cy="12" r="10"/><path d="M15.6 8.6A4.8 4.8 0 1 0 15.6 15.4" fill="none" stroke="#000" stroke-width="2.4"/>', si: '<path d="m4 12.5 2.8-2.8 3.4 3.4L17.6 5.700l2.800 2.800L10.200 18.700z"/>', completa: '<path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/>', girar: '<path d="M4 8h9v13H4zm2.200 2.200v8.600h4.600v-8.600zM14 3a7 7 0 0 1 7 7h-2.400A4.600 4.600 0 0 0 14 5.400V8l-4-3.800L14 .400z"/>', atras: '<path d="M20 10.500H9l4.500-4.700-2.200-2.200L3 12l8.300 8.400 2.200-2.200L9 13.500h11z"/>', copa: '<path d="M6 3h12v2h4c0 4.500-1.800 7-4.800 7.500A6 6 0 0 1 13.500 15v3H17v3H7v-3h3.500v-3a6 6 0 0 1-3.700-2.500C3.800 12 2 9.500 2 5h4zm-1.500 4c.3 1.600.8 2.500 1.700 3A12 12 0 0 1 6 7zm15 0H18a12 12 0 0 1-.2 3c.9-.5 1.400-1.400 1.700-3z"/>', reloj: '<path d="M9 1h6v3H9zM12 5a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zm-1.300 3.500v6h2.600v-6z"/>', llave: '<path d="M21 6.500 17.500 10 14 6.500 17.500 3A6 6 0 0 0 10 10.600L2.500 18.100 5.900 21.500 13.400 14A6 6 0 0 0 21 6.500z"/>'
   };
   RR.icon = (n, c) => `<svg class="ic ${c || ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${I[n] || ''}</svg>`;
 })();
