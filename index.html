@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Hispanos Rally</title>
+<meta name="claude:search" content="Hispanos Rally es un videojuego de rally en 3D low-poly para navegador, en móvil y ordenador, hecho para un evento semanal de la comunidad Hispanos. Se corre un único tramo contra el crono por bosque, laguna, barro, horquillas y un pueblo, con puertas numeradas, notas de copiloto, fantasma y clasificación. También hay carreras contra rivales, garaje con ocho coches y mejoras.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#101114">
+<link rel="stylesheet" href="css/juego.css">
+</head>
+<body>
+<div id="app" class="hor">
+  <canvas id="lienzo" aria-label="Escena del juego"></canvas>
+  <div id="ui"></div>
+
+  <div id="hud" hidden>
+    <div id="h-prog"><i></i></div>
+    <div id="h-izq">
+      <div id="h-tag"><b></b><span></span></div>
+      <div id="h-time">0:00,000</div>
+      <div id="h-delta"></div>
+      <div id="h-nota"></div>
+    </div>
+    <div id="h-der">
+      <div id="h-boton">
+        <button type="button" data-h="reinicia" aria-label="Reiniciar"></button>
+        <button type="button" data-h="camara" aria-label="Cambiar cámara"></button>
+        <button type="button" data-h="pausa" aria-label="Pausa"></button>
+      </div>
+      <canvas id="h-mapa" aria-label="Carretera que viene"></canvas>
+      <button type="button" id="h-recupera" data-h="recupera">Recuperar</button>
+    </div>
+    <div id="h-vel"><b class="mar">N</b><div><span><b class="num">0</b><i>km/h</i></span><u><i></i></u></div><div id="h-dan" title="Daños"><i></i></div></div>
+    <div id="h-teclas"><span><kbd>R</kbd>Reiniciar</span><span><kbd>F</kbd>Recuperar</span><span><kbd>C</kbd>Cámara</span><span><kbd>Espacio</kbd>Freno de mano</span></div>
+    <div id="h-derrape"><b>0</b><span>Derrape</span></div>
+    <div id="h-puntos"></div>
+    <div id="h-aviso"></div>
+    <div id="h-grande"></div>
+    <div id="h-salir"></div>
+    <div id="tactil"></div>
+  </div>
+
+  <div id="carga"><img src="img/escudo.webp" alt="Escudo de Hispanos" width="640" height="640"><h1>HISPANOS <em>RALLY</em></h1><div id="c-barra"><i></i></div><p id="c-paso">Cargando…</p></div>
+  <div id="capa" hidden></div>
+  <div id="nota" role="status"></div>
+</div>
+
+<script>
+/* Fuente y biblioteca 3D: se cargan sin bloquear la primera imagen. */
+{
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap'; document.head.append(l);
+  const own = ['util', 'data', 'marcas', 'evento', 'track', 'physics', 'ai', 'race', 'career', 'gfx', 'carmodel', 'props', 'world', 'fx', 'view', 'audio', 'input', 'hud', 'ui', 'main'].map(n => `js/${n}.js`);
+  const three = ['https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js', 'https://unpkg.com/three@0.159.0/build/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js'];
+  const barra = document.querySelector('#c-barra i'), paso = document.getElementById('c-paso'), avance = (k, t) => { barra.style.transform = `scaleX(${k})`; if (t) paso.textContent = t; }; avance(0.03);
+  const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.body.append(s); });
+  (async () => {
+    try {
+      let lib = false; for (const u of three) { try { await load(u); if (window.THREE) { lib = true; break; } } catch (e) { } } if (!lib) throw new Error('three');
+      avance(0.35); let n = 0; for (const s of own) { await load(s.includes('marcas') ? s + '?t=' + Math.floor(Date.now() / 60000) : s); avance(0.35 + 0.15 * ++n / own.length); }
+      try { await Promise.race([Promise.all([RR.GX.loadShield(), document.fonts.load('900 40px Archivo'), document.fonts.load('italic 900 40px Archivo')]), new Promise(r => setTimeout(r, 3500))]); } catch (e) { }
+      await RR.boot(avance);
+    } catch (e) { console.error(e); paso.textContent = 'No se ha podido cargar el juego. Comprueba la conexión y recarga la página.'; }
+  })();
+}
+</script>
+</body>
+</html>
