@@ -128,12 +128,14 @@
     return { uso, man: man > n / 2, cambios: uso[0] ? ev.length / (uso[0] / 60) : 0, toques, cortos: toques ? cortos / toques : 0, ritmo, cada };
   };
   const coma = (x, n) => x.toFixed(n).replace('.', ',');
+  /** ¿Da la repetición exactamente el tiempo del código? El código corto guarda como mucho 15 vueltas a la pista. */
+  Ruta.bien = (o, res) => res.acaba && res.time === o.time && Math.min(15, res.res) === o.res;
   /** Informe para la organización: {estado: 'ok' | 'mal' | 'sin' | 'rota', titulo, avisos: [...], datos: [[nombre, valor]...]}. */
   Ruta.informe = (o, res, copia) => {
     const av = [], D = [], f = o.con === 'si' ? o.ruta : null; let estado = o.con, titulo;
     if (copia) av.push(`Es la misma carrera que la de ${copia.name}: alguien ha copiado el código.`);
-    if (!f) { if (o.con !== 'sin') estado = 'rota'; titulo = estado === 'sin' ? 'Sin recorrido: no se puede comprobar' : 'El recorrido ha llegado cortado o cambiado'; if (o.aviso) av.push('El tiempo parece ' + o.aviso + '.'); return { estado, titulo, avisos: av, datos: D }; }
-    const bien = res.acaba && res.time === o.time && Math.min(15, res.res) === o.res; estado = bien ? 'ok' : 'mal'; titulo = bien ? 'Tiempo comprobado' : 'El recorrido no da ese tiempo';
+    if (!f) { if (o.con !== 'sin') estado = 'rota'; titulo = estado === 'sin' ? 'No cuenta: sin repetición' : 'No cuenta: el código ha llegado cortado o cambiado'; if (o.aviso) av.push('El tiempo parece ' + o.aviso + '.'); return { estado, titulo, avisos: av, datos: D }; }
+    const bien = Ruta.bien(o, res); estado = bien ? 'ok' : 'mal'; titulo = bien ? 'Tiempo comprobado' : 'No cuenta: la repetición no da ese tiempo';
     if (!bien) av.push(res.acaba ? `Al repetir la carrera sale ${U.time(res.time)}. O el código está manipulado o ha fallado algo: que la repita.` : 'Al repetir la carrera, el coche no llega a la meta. O el código está manipulado o ha fallado algo: que la repita.');
     const c = f.cinta, R = Ruta.rasgos(c, f.fps), sim = c.n / 60, k = f.reloj ? f.reloj / sim : 1;
     if (f.falsas) av.push(`Un programa pulsó los mandos: ${f.falsas} pulsaciones no venían de una persona.`);
@@ -152,15 +154,16 @@
   /* ---------- Sombras de la clasificación ---------- */
   /** Prepara poco a poco las sombras y comprobaciones, a ratos libres, para no dar tirones. */
   class Sombras {
-    constructor(T) { this.T = T; this.m = new Map(); this.cola = []; this.act = null; this.ref = null; }
+    /** al(marca, resultado) se llama cada vez que se termina de repetir una. */
+    constructor(T, al) { this.T = T; this.al = al || (() => { }); this.m = new Map(); this.cola = []; this.act = null; this.ref = null; }
     /** Resultado de repetir una marca, o null si aún no está. */
     res(o) { return this.m.get(o.code) || null; }
     pide(L) { for (const o of L) if (o.con === 'si' && !this.m.has(o.code) && !this.cola.includes(o) && !(this.act && this.act.o === o)) this.cola.push(o); }
     get libre() { return !this.act && !this.cola.length; }
     /** Trabaja ms milisegundos. Devuelve la marca que acaba de terminar, si la hay. */
     paso(ms) {
-      if (!this.act) { const o = this.cola.shift(); if (!o) return null; if (!o.ruta) { this.m.set(o.code, { acaba: false, time: 0, gates: [], res: 0, ia: 1, fuera: 0, golpes: 0, max: 0 }); return o; } this.act = new Repaso(this.T, o); }
-      if (!this.act.avanza(ms)) return null; const q = this.act; this.act = null; this.m.set(q.o.code, q.res); return q.o;
+      if (!this.act) { const o = this.cola.shift(); if (!o) return null; if (!o.ruta) { const r = { acaba: false, time: 0, gates: [], res: 0, ia: 1, fuera: 0, golpes: 0, max: 0 }; this.m.set(o.code, r); this.al(o, r); return o; } this.act = new Repaso(this.T, o); }
+      if (!this.act.avanza(ms)) return null; const q = this.act; this.act = null; this.m.set(q.o.code, q.res); this.al(q.o, q.res); return q.o;
     }
     /** Termina ya lo que falte de una marca. */
     ya(o) { let r; while (!(r = this.res(o))) { this.cola = this.cola.filter(q => q !== o); if (this.act && this.act.o !== o) { this.cola.unshift(this.act.o); this.act = null; } if (!this.act) this.cola.unshift(o); this.paso(1e9); } return r; }

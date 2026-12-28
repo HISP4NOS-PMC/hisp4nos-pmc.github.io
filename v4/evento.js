@@ -38,7 +38,7 @@
       const o = { ok: true, con: larga ? 'rota' : 'sin', time: get(19) / 1000, car: (RR.CARS[get(3)] || RR.CARS[0]).id, res: get(4), at: (get(15) - 1440) * 60000 + T0, gates: [], code }; let p = 0; for (let i = 0; i < NG; i++) { p += get(11) / 64; o.gates.push(Math.round(p * 1000) / 1000); }
       const n = get(5); o.name = ''; for (let i = 0; i < n; i++) o.name += NK[get(6)]; o.key = Ev.clave(o.name); if (!o.key) return { ok: false, why: 'sin apodo' };
       if (o.gates.some((g, i) => i && g < o.gates[i - 1]) || o.gates[NG - 1] >= o.time) return { ok: false, why: 'tiempos imposibles' };
-      o.aviso = o.time < RR.MEDALLAS[0].time * 0.84 ? 'más rápido de lo que parece posible: pide un vídeo' : o.at < T0 - 60000 || o.at > T1 + 60000 ? 'fuera de las fechas del evento' : '';
+      o.aviso = o.time < 52 ? 'más rápido de lo que parece posible: pide un vídeo' : o.at < T0 - 60000 || o.at > T1 + 60000 ? 'fuera de las fechas del evento' : '';
       if (larga && larga.length > 5 && RR.Ruta.sello(corto, larga.slice(5)) === larga.slice(0, 5)) { o.con = 'si'; let q; Object.defineProperty(o, 'ruta', { get: () => (q === undefined ? (q = RR.Ruta.abre(larga.slice(5))) : q) }); }
       return o;
     } catch (e) { return { ok: false, why: 'código ilegible' }; }
@@ -54,12 +54,22 @@
   /* ---------- Clasificación ---------- */
   class Tabla {
     constructor() { this.m = new Map(); this.db = null; this.puede = false; this.subs = []; for (const c of RR.MARCAS || []) { const o = Ev.descifra(c); if (o.ok) this.pon(o, 1); } this.local(); }
-    pon(o, callado) { const q = this.m.get(o.key); if (q && q.time <= o.time && !(q.time === o.time && o.con === 'si' && q.con !== 'si')) return q.time === o.time ? 'igual' : 'peor'; this.m.set(o.key, o); if (!callado) this.avisa(); return q ? 'mejora' : 'nueva'; }
+    /** Una marca cuenta si trae su carrera grabada y, al repetirla, sale ese mismo tiempo. */
+    vale(o) { return o.con === 'si' && !o.falla; }
+    /** Guarda una marca por piloto: una que cuenta desbanca siempre a una que no; entre iguales, la más rápida. */
+    pon(o, callado) {
+      const q = this.m.get(o.key), v = this.vale(o), w = !!q && this.vale(q); if (q && (v === w ? q.time <= o.time : w)) return v === w ? (q.time === o.time ? 'igual' : 'peor') : 'nula';
+      this.m.set(o.key, o); if (!callado) this.avisa(); return !q ? 'nueva' : v && !w ? 'vale' : 'mejora';
+    }
+    /** Al repetir la carrera no sale el tiempo del código: deja de contar. */
+    anula(o) { o.falla = true; this.avisa(); }
     avisa() { this.L = null; for (const f of this.subs) f(); }
-    get lista() { if (!this.L) this.L = [...this.m.values()].sort((a, b) => a.time - b.time || a.at - b.at); return this.L; }
+    get lista() { if (!this.L) this.L = [...this.m.values()].sort((a, b) => this.vale(b) - this.vale(a) || a.time - b.time || a.at - b.at); return this.L; }
+    /** Las que cuentan para el premio, de la más rápida a la más lenta. En lista van detrás las que no. */
+    get validas() { return this.lista.filter(o => this.vale(o)); }
     /** Otro piloto con la misma carrera: alguien ha copiado un código. */
     copia(o) { return this.lista.find(q => q.key !== o.key && q.time === o.time && q.gates.every((g, i) => g === o.gates[i])) || (o.ruta && this.lista.find(q => q.key !== o.key && q.ruta && q.ruta.cinta.huella === o.ruta.cinta.huella)) || null; }
-    puesto(t, key) { let p = 1; for (const q of this.lista) if (q.key !== key && q.time < t) p++; return p; }
+    puesto(t, key) { let p = 1; for (const q of this.validas) if (q.key !== key && q.time < t) p++; return p; }
     /* La organización guarda también una copia en su navegador, por si entra sin cuenta */
     get lk() { return 'hispanos.marcas.' + E.id; }
     local() { try { for (const c of JSON.parse(localStorage.getItem(this.lk) || '[]')) { const o = Ev.descifra(c); if (o.ok) this.pon(o, 1); } } catch (e) { } }
@@ -67,17 +77,17 @@
     /** Conecta con la base de datos de la página: todos leen, solo la organización escribe. */
     async conecta(db, puede) {
       this.puede = puede; if (!db) return; this.db = db; const C = db.collection('evento/' + E.id + '/marcas');
-      C.onSnapshot(s => { for (const c of s.docChanges()) { const d = c.doc.data(), o = d && typeof d.code === 'string' ? Ev.descifra(d.code) : null; if (!o || !o.ok || o.key !== c.doc.id) continue; if (c.type === 'removed') { const q = this.m.get(o.key); if (q && q.code === o.code) this.m.delete(o.key); } else { const q = this.m.get(o.key); if (!q || o.time <= q.time || c.type === 'modified') this.m.set(o.key, o); } } this.enNube = true; this.avisa(); }, () => { this.enNube = false; });
+      C.onSnapshot(s => { for (const c of s.docChanges()) { const d = c.doc.data(), o = d && typeof d.code === 'string' ? Ev.descifra(d.code) : null; if (!o || !o.ok || o.key !== c.doc.id) continue; if (c.type === 'removed') { const q = this.m.get(o.key); if (q && q.code === o.code) this.m.delete(o.key); } else { const q = this.m.get(o.key); if (!q || c.type === 'modified' || (this.vale(o) === this.vale(q) ? o.time <= q.time : this.vale(o))) this.m.set(o.key, o); } } this.enNube = true; this.avisa(); }, () => { this.enNube = false; });
     }
     /** Añade las marcas de un texto pegado. Devuelve un resumen por código. */
     async importa(txt) {
-      const R = []; for (const c of Ev.busca(txt)) { const o = Ev.descifra(c); if (!o.ok) { R.push({ why: o.why, code: c }); continue; } const k = this.pon(o, 1); R.push({ o, k, texto: Ev.retocado(txt, o) }); if ((k === 'nueva' || k === 'mejora') && this.db && this.puede) try { await this.db.doc('evento/' + E.id + '/marcas/' + o.key).set({ code: o.code, t: o.time }); } catch (e) { this.fallo = 1; } }
+      const R = []; for (const c of Ev.busca(txt)) { const o = Ev.descifra(c); if (!o.ok) { R.push({ why: o.why, code: c }); continue; } const k = this.pon(o, 1); R.push({ o, k, texto: Ev.retocado(txt, o) }); if (['nueva', 'mejora', 'vale'].includes(k) && this.db && this.puede) try { await this.db.doc('evento/' + E.id + '/marcas/' + o.key).set({ code: o.code, t: o.time }); } catch (e) { this.fallo = 1; } }
       this.guarda(); this.avisa(); return R;
     }
     async quita(key) { this.m.delete(key); this.guarda(); this.avisa(); if (this.db && this.puede) try { await this.db.doc('evento/' + E.id + '/marcas/' + key).delete(); } catch (e) { this.fallo = 1; } }
     /** Contenido completo de js/marcas.js con la clasificación actual, para las copias sin base de datos. */
     archivo() { return `/* HISPANOS RALLY — marcas publicadas del evento */\n(function (root) { const RR = root.RR = root.RR || {}; RR.MARCAS = ${JSON.stringify(this.lista.map(o => o.code), null, 1)}; })(typeof window !== 'undefined' ? window : globalThis);\n`; }
-    texto() { const L = this.lista.slice(0, 20); return `Hispanos Rally, ${E.name.toLowerCase()} (premio: ${E.premio})\n` + (L.length ? L.map((o, i) => `${i + 1}. ${o.name}  ${U.time(o.time)}`).join('\n') : 'Todavía no hay marcas') + `\nCierre: ${Ev.fecha(T1)}, 23:59`; }
+    texto() { const L = this.validas.slice(0, 20), N = this.lista.filter(o => !this.vale(o)); return `Hispanos Rally, ${E.name.toLowerCase()} (premio: ${E.premio})\n` + (L.length ? L.map((o, i) => `${i + 1}. ${o.name}  ${U.time(o.time)}`).join('\n') : 'Todavía no hay marcas') + (N.length ? '\nSin repetición, no cuentan: ' + N.map(o => `${o.name} ${U.time(o.time)}`).join(', ') : '') + `\nCierre: ${Ev.fecha(T1)}, 23:59`; }
   }
   RR.Tabla = Tabla;
   if (typeof module !== 'undefined') module.exports = RR;
