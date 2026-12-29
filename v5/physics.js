@@ -270,7 +270,7 @@
       this.rotm();
     }
 
-    shift(g) { if (g === this.gear || g < 1 || g > this.p.N) return; this.ev.push({ t: 'marcha', up: g > this.gear, g }); this.gear = g; this.shiftT = this.p.car.cls === 'clasico' ? 0.17 : this.p.car.cls === 'compacto' ? 0.15 : 0.085; }
+    shift(g) { if (g === this.gear || g < 1 || g > this.p.N) return; this.ev.push({ t: 'marcha', up: g > this.gear, g }); this.gear = g; this.shiftT = this.p.car.cambio || (this.p.car.cls === 'clasico' ? 0.17 : this.p.car.cls === 'compacto' ? 0.15 : 0.085); }
 
     /** Contactos de carrocería con el suelo, barreras y objetos (una vez cada varios pasos). */
     collide(dt) {

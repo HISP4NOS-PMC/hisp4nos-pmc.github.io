@@ -38,7 +38,7 @@
       const o = { ok: true, con: larga ? 'rota' : 'sin', time: get(19) / 1000, car: (RR.CARS[get(3)] || RR.CARS[0]).id, res: get(4), at: (get(15) - 1440) * 60000 + T0, gates: [], code }; let p = 0; for (let i = 0; i < NG; i++) { p += get(11) / 64; o.gates.push(Math.round(p * 1000) / 1000); }
       const n = get(5); o.name = ''; for (let i = 0; i < n; i++) o.name += NK[get(6)]; o.key = Ev.clave(o.name); if (!o.key) return { ok: false, why: 'sin apodo' };
       if (o.gates.some((g, i) => i && g < o.gates[i - 1]) || o.gates[NG - 1] >= o.time) return { ok: false, why: 'tiempos imposibles' };
-      o.aviso = o.time < RR.MEDALLAS[0].time * 0.84 ? 'más rápido de lo que parece posible: pide un vídeo' : o.at < T0 - 60000 || o.at > T1 + 60000 ? 'fuera de las fechas del evento' : '';
+      o.aviso = o.time < 52 ? 'más rápido de lo que parece posible: pide un vídeo' : o.at < T0 - 60000 || o.at > T1 + 60000 ? 'fuera de las fechas del evento' : '';
       if (larga && larga.length > 5 && RR.Ruta.sello(corto, larga.slice(5)) === larga.slice(0, 5)) { o.con = 'si'; let q; Object.defineProperty(o, 'ruta', { get: () => (q === undefined ? (q = RR.Ruta.abre(larga.slice(5))) : q) }); }
       return o;
     } catch (e) { return { ok: false, why: 'código ilegible' }; }

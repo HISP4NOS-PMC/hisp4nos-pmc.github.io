@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const RR = root.RR = root.RR || {}, U = RR.U, Math = RR.DM, { clamp } = U;
-  const AL = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', VER = 1, NMAX = 16383;
+  const AL = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', VER = 2, NMAX = 16383;
   RR.OPT_EVENTO = { abs: true, tcs: 0.5, esp: 0.5, damage: 0.5 };
 
   /* ---------- Compresor aritmético binario: cada decisión aprende su probabilidad ---------- */
@@ -89,7 +89,8 @@
   };
   Ruta.abre = s => {
     try {
-      const b = bytes(s); if (!b || b.length < 8) return null; const c = new Lee(b); if (c.plano(0, 3) !== VER) return null; const n = c.plano(0, 14), t = new Cinta(), f = {}; t.s0 = c.plano(0, 6) - 32;
+      const b = bytes(s); if (!b || b.length < 8) return null; const c = new Lee(b); const v = c.plano(0, 3); if (v < 1 || v > VER) return null; const n = c.plano(0, 14), t = new Cinta(), f = { v };      // v: con qué reglas se corrió
+      t.s0 = c.plano(0, 6) - 32;
       for (const [k, m] of FICHA) f[k] = c.plano(0, m); pasa(c, t, n, true); if (t.n !== n || c.i > b.length + 6) return null; f.reloj /= 10; f.cinta = t; return f;
     } catch (e) { return null; }
   };
@@ -100,7 +101,7 @@
   /** El tramo tal cual, pero con sus propias vallas y pacas: así no estorba a la carrera que se ve. */
   const aparte = T => { const L = Object.create(T); L.cols = T.cols.map(q => ({ ...q })); return L; };
   /** Carrera del evento conducida por la grabación de una marca. */
-  Ruta.carrera = (T, o, espera) => new RR.Race({ track: T, mode: 'evento', car: o.car, spec: RR.specEvento(o.car), up: {}, paint: o.ruta.pintura % RR.PAINTS.length, name: o.name, opt: RR.OPT_EVENTO, cinta: o.ruta.cinta, espera });
+  Ruta.carrera = (T, o, espera) => new RR.Race({ track: T, mode: 'evento', car: o.car, spec: RR.specEvento(o.car, o.ruta.v), up: {}, paint: o.ruta.pintura % RR.PAINTS.length, name: o.name, opt: RR.OPT_EVENTO, cinta: o.ruta.cinta, espera });
   class Repaso {
     constructor(T, o) { this.o = o; this.race = Ruta.carrera(aparte(T), o, 0); this.f = { fuera: 0, golpes: 0, dif: 0, dn: 0 }; const v = this.race.player, car = this.car = Object.create(v); car.input = { steer: 0, thr: 0, brk: 0, hb: 0 }; this.ia = new RR.Driver(car, this.race.T, 1, { seed: 3, mistakes: 0 }); this.ia.lane = 0; }
     /** Avanza hasta ms milisegundos. Devuelve true al terminar. */

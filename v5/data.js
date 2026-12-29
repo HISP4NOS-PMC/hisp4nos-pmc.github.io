@@ -128,8 +128,9 @@
       desc: 'Prototipo de subidas al límite. Los alerones pesan menos de lo que empujan.' }
   ];
   RR.CAR = {}; RR.CARS.forEach(c => { RR.CAR[c.id] = c; });
-  /** En el evento todos corren con la misma mecánica: cambia la carrocería y el sonido, no las prestaciones. */
-  RR.specEvento = id => ({ ...RR.CAR.lince, id: 'evento', name: RR.CAR[id].name, snd: RR.CAR[id].snd, cls: RR.CAR[id].cls });
+  /** En el evento todos corren con la misma mecánica: cambia la carrocería y el sonido, no las prestaciones.
+      Hasta el 30 de diciembre el cambio de marcha dependía de la clase; v = 1 lo conserva para repetir aquellas carreras. */
+  RR.specEvento = (id, v) => ({ ...RR.CAR.lince, cambio: v === 1 ? 0 : 0.085, id: 'evento', name: RR.CAR[id].name, snd: RR.CAR[id].snd, cls: RR.CAR[id].cls });
 
   RR.PAINTS = [
     { name: 'Hispanos', a: '#17181c', b: '#e4b04a', c: '#c8202a' }, { name: 'Rojo tramo', a: '#d3262a', b: '#f4efe2', c: '#17181c' }, { name: 'Blanco y azul', a: '#f4efe2', b: '#1f57b8', c: '#d3262a' }, { name: 'Azul noche', a: '#1c49a8', b: '#ffc933', c: '#f4efe2' }, { name: 'Amarillo', a: '#f2bb1c', b: '#17181c', c: '#d3262a' },
