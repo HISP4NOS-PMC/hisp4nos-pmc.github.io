@@ -66,6 +66,7 @@
   const SONGS = {
     parque: { bpm: 98, ch: [[-17, 'm'], [-17, 'm'], [-21, 'M'], [-14, 'M'], [-17, 'm'], [-12, 'm'], [-21, 'M'], [-19, 'M']], bass: 'x..x..x...x.x...', kick: 'x.....x.x.......', snare: '....x.......x..x', hat: '..x...x...x...x.', arp: [0, 7, 12, 15, 19, 15, 12, 7], arpS: 'x.x.x.x.x.x.x.x.', lead: null, pad: 1, g: 0.85 },
     tierra: { bpm: 138, ch: [[-17, 'm'], [-17, 'm'], [-21, 'M'], [-19, 'M'], [-17, 'm'], [-14, 'M'], [-12, 'm'], [-10, 'M']], bass: 'x.xxx.xxx.xxx.xx', kick: 'x...x...x...x.x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx', arp: [0, 12, 7, 12, 15, 12, 7, 12], arpS: 'xxxxxxxxxxxxxxxx', lead: [[0, 12, 3], [4, 15, 2], [6, 14, 2], [8, 12, 4], [12, 10, 4], [16, 7, 3], [20, 10, 2], [22, 12, 2], [24, 14, 6], [32, 15, 3], [36, 19, 2], [38, 17, 2], [40, 15, 4], [44, 14, 4], [48, 12, 6], [56, 10, 4], [60, 11, 4]], pad: 0, g: 1 },
+    cueva: { bpm: 152, ch: [[-17, 'm'], [-17, 'm'], [-16, 'M'], [-17, 'm'], [-17, 'm'], [-14, 'M'], [-16, 'M'], [-18, 'M']], bass: 'xxx.xxx.xxx.xx.x', kick: 'x...x...x...x...', snare: '....x.......x.x.', hat: 'x.x.x.x.x.x.x.x.', arp: [0, 1, 0, 6, 0, 1, 7, 6], arpS: 'xxxxxxxxxxxxxxxx', lead: null, pad: 0, g: 1 },
     noche: { bpm: 126, ch: [[-12, 'm'], [-12, 'm'], [-16, 'M'], [-14, 'M'], [-19, 'M'], [-19, 'M'], [-17, 'm'], [-14, 'M']], bass: 'x..x..x.x..x..x.', kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', arp: [0, 7, 15, 12, 19, 15, 12, 7], arpS: 'x.xxx.xxx.xxx.xx', lead: [[0, 19, 6], [8, 17, 4], [12, 15, 4], [16, 12, 8], [28, 14, 4], [32, 15, 6], [40, 12, 4], [44, 10, 4], [48, 12, 12]], pad: 1, g: 1 }
   };
 
@@ -155,8 +156,34 @@
     finish(win) { if (!this.ok) return; const t = this.ctx.currentTime, S = win ? [523, 659, 784, 1047, 784, 1047, 1319] : [523, 587, 659, 784]; S.forEach((f, i) => { this.tone(f, f, 0.20, 0.09, 'square', t + i * 0.12); this.tone(f / 2, f / 2, 0.20, 0.06, 'triangle', t + i * 0.12); }); }
     point() { if (!this.ok || this.cd.pt) return; this.cd.pt = 0.15; this.tone(880, 1175, 0.09, 0.04, 'triangle'); }
 
+    /* ---------- Atajo trampa ---------- */
+    /** Eco de túnel sobre el motor y el firme. */
+    cueva(on) {
+      if (!this.ok || !this.raceBus) return; const c = this.ctx; if (!this.eco) { const e = this.eco = c.createGain(), d = c.createDelay(0.5), f = c.createBiquadFilter(), g = c.createGain(); d.delayTime.value = 0.12; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = 0.55; e.gain.value = 0.55; e.connect(d); d.connect(f); f.connect(g); g.connect(d); f.connect(this.bus.fx); }
+      for (const b of [this.raceBus, this.raceMotor]) try { if (on) b.connect(this.eco); else b.disconnect(this.eco); } catch (e) { }
+    }
+    /** Ruido con barrido de filtro: base de fuego, rugido y explosión. */
+    soplo(d, vol, f0, f1, q, rate, tipo, when) { if (!this.ok) return; const c = this.ctx, t = when || c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.buf('viento'); s.loop = true; s.playbackRate.value = rate; f.type = tipo || 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.09, d * 0.2)); g.gain.setValueAtTime(vol, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f); f.connect(g); g.connect(this.bus.fx); s.start(t, R()); s.stop(t + d + 0.05); }
+    brota() { if (!this.ok) return; const t = this.ctx.currentTime; this.soplo(1.0, 0.7, 160, 420, 0.7, 0.5); for (let i = 0; i < 6; i++) this.shot('golpe', 0.62, 0.55 + R() * 0.3, null, t + i * 0.13); this.shot('chapa', 0.3, 0.35, null, t + 0.7); }
+    rugido() {
+      if (!this.ok) return; const c = this.ctx, t = c.currentTime, d = 1.35, g = c.createGain(), l = c.createBiquadFilter(), am = c.createGain(), lf = c.createOscillator(), lg = c.createGain(); l.type = 'lowpass'; l.frequency.setValueAtTime(420, t); l.frequency.linearRampToValueAtTime(1500, t + 0.3); l.frequency.exponentialRampToValueAtTime(260, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55, t + 0.1); g.gain.setValueAtTime(0.55, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d); am.gain.value = 0.62; lf.frequency.value = 27; lg.gain.value = 0.38; lf.connect(lg); lg.connect(am.gain); lf.start(t); lf.stop(t + d);
+      for (const [f, ty, v] of [[104, 'sawtooth', 0.5], [78, 'sawtooth', 0.6], [52, 'square', 0.5], [157, 'sawtooth', 0.22]]) { const o = c.createOscillator(), q = c.createGain(); o.type = ty; o.frequency.setValueAtTime(f * 0.8, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + 0.28); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + d); q.gain.value = v; o.connect(q); q.connect(l); o.start(t); o.stop(t + d + 0.02); } l.connect(am); am.connect(g); g.connect(this.bus.fx); this.soplo(d, 0.75, 900, 240, 0.8, 0.8);
+    }
+    fuego(d) { if (!this.ok) return; const t = this.ctx.currentTime; this.soplo(d, 1.0, 420, 1500, 0.5, 1.5); this.soplo(d, 0.5, 2600, 1200, 0.6, 2.4); for (let i = 0; i < 9; i++) this.shot('petardo', 0.25 + R() * 0.25, 0.5 + R() * 0.5, null, t + R() * d); }
+    explota(k) { if (!this.ok) return; k *= 0.74; const t = this.ctx.currentTime; this.shot('golpe', 1.0 * k, 0.45); this.shot('bombo', 1.0 * k, 0.5); this.shot('petardo', 0.8 * k, 0.4); this.soplo(1.3 * k + 0.2, 1.0 * k, 1800, 90, 0.5, 1.1, 'lowpass'); if (k > 0.6) { for (let i = 0; i < 9; i++) this.shot(i & 1 ? 'chapa' : 'plastico', 0.28, 0.8 + R() * 0.9, null, t + 0.25 + R() * 1.1); } }
+    risa() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) { const f = 128 - i * 9, q = t + i * 0.19; this.synth(f, q, 0.13, 0.30, 'sawtooth', 620 - i * 40, 3.2, this.bus.fx); this.synth(f * 0.5, q, 0.14, 0.24, 'square', 380, 1.2, this.bus.fx); this.soplo(0.12, 0.22, 700, 420, 1.4, 1.0, 'bandpass', q); } }
+    /** El dragón habla: un gruñido por sílaba y, si el navegador tiene voz en español, la frase en muy grave. */
+    habla(txt) {
+      const voz = this.voiceOn && this.hasVoice(); this.decir(txt, 0.1, 0.92); if (!this.ok) return; const t = this.ctx.currentTime, v = voz ? 0.12 : 0.30, S = [66, 74, 62, 70, 78, 66, 60, 74, 82, 70, 92, 78, 66, 54];
+      S.forEach((f, i) => { const q = t + 0.05 + i * 0.16, d = i === 13 ? 0.30 : 0.12; this.synth(f, q, d, v, 'sawtooth', 460 + (i * 53 % 7) * 75, 4.2, this.bus.fx); this.synth(f * 0.5, q, d, v * 0.8, 'square', 340, 1.2, this.bus.fx); });
+    }
+    /** Musiquilla de máquina recreativa al perder. */
+    perdiste() { if (!this.ok) return; const t = this.ctx.currentTime; [[392, 0], [370, 0.17], [349, 0.34], [330, 0.51], [262, 0.80], [196, 1.02], [131, 1.24]].forEach(([f, d], i) => { this.tone(f, f, i > 3 ? 0.2 : 0.15, 0.10, 'square', t + d); this.tone(f / 2, f / 2, i > 3 ? 0.22 : 0.15, 0.09, 'triangle', t + d); }); }
+
     /* ---------- Copiloto ---------- */
     hasVoice() { try { return !!(window.speechSynthesis && (this.voices || (this.voices = window.speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)))).length) || (this.voices = null, false); } catch (e) { return false; } }
+    /** Otra voz que no es la del copiloto: la del desconocido y la del dragón. */
+    decir(txt, tono, ritmo) { if (!this.voiceOn || !this.hasVoice()) return; try { const s = window.speechSynthesis, u = new SpeechSynthesisUtterance(txt); s.cancel(); u.voice = this.voices.find(v => /es[-_]ES/i.test(v.lang)) || this.voices[0]; u.lang = u.voice.lang; u.pitch = tono; u.rate = ritmo; u.volume = Math.min(1, this.vol.master * 1.15); s.speak(u); } catch (e) { } }
     speak(txt, urgent) { if (!this.voiceOn || !this.hasVoice()) return; const s = window.speechSynthesis; try { if (urgent) s.cancel(); else if (s.speaking && s.pending) return; const u = new SpeechSynthesisUtterance(txt); u.voice = this.voices.find(v => /es[-_]ES/i.test(v.lang)) || this.voices[0]; u.lang = u.voice.lang; u.rate = 1.32; u.pitch = 0.95; u.volume = Math.min(1, this.vol.master * 1.15); s.speak(u); } catch (e) { } }
 
     /* ---------- Música ---------- */

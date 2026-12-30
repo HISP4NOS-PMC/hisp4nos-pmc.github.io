@@ -23,7 +23,7 @@
     tic() { const st = Ev.estado(); for (const e of document.querySelectorAll('[data-reloj]')) e.textContent = st === 'cerrado' ? 'Evento terminado' : (st === 'antes' ? 'Empieza en ' : 'Termina en ') + Ev.falta(); }
     toast(t, ms) { const n = $('#nota'); n.textContent = t; n.classList.add('si'); clearTimeout(this.tt); this.tt = setTimeout(() => n.classList.remove('si'), ms || 2600); }
     dialog(html) { this.capa.innerHTML = `<div class="vent" role="dialog" aria-modal="true">${html}</div>`; this.capa.hidden = false; const f = this.capa.querySelector('input,textarea'); if (f && !this.G.touch) f.focus(); }
-    close() { this.inf = null; this.capa.hidden = true; this.capa.innerHTML = ''; }
+    close() { this.inf = null; this.capa.hidden = true; this.capa.className = ''; this.capa.innerHTML = ''; }
 
     /* ---------- Inicio ---------- */
     p_jugar() {
@@ -116,6 +116,8 @@
 
     /* ---------- Pausa y resultado ---------- */
     pause() { const r = this.G.race; this.dialog(`<h2>Pausa</h2>${bt('sigue', 'Seguir', 'oro xl')}<div class="dos">${bt('repite', 'Reiniciar')}${bt('sale', 'Salir')}</div>${r.state === 'carrera' ? bt('recu', `Volver a la pista${r.free ? ' (+3 s)' : ''}`) : ''}<details><summary class="lnk">Ajustes</summary>${this.ajustes()}</details>`); this.capa.onpointerdown = null; }
+    /** Moraleja del atajo: la carrera se pierde y no cuenta. */
+    d_dragon() { const n = this.s.seen.dragon || 1; this.dialog(`<h2>El dragón te ha frito</h2><p class="oroT" style="font-size:1.25em"><b>No te fíes de extraños.</b></p><p>El que te llamaba era él. Te has quedado a ${RR.TRAMPA.PARA} metros de la meta y esta carrera no cuenta.</p>${n > 1 ? `<p class="gris">Ya has picado ${n} veces.</p>` : ''}${bt('repite', 'Otra vez', 'oro xl')}${bt('sale', 'Menú')}`); this.capa.className = 'fin'; }
     p_resultado(o) {
       const T = this.G.tabla, V = T.validas, k = Ev.clave(this.s.name), t = o.time, L = o.out.lines.map(([n, v]) => `<div class="lin"><span>${esc(n)}</span><b>+${U.num(v)}</b></div>`).join('');
       if (o.mode === 'carrera') return `<div class="velo"></div><div class="pan res desl"><h1>${o.pos === 1 ? '¡Victoria!' : o.pos + '.º puesto'}</h1><table class="tabla">${o.res.map(r => `<tr class="${r.pos === 1 ? 'uno' : ''}${r.me ? ' yo' : ''}"><td>${r.pos}</td><td class="n">${esc(r.name)} <small>${esc(RR.CAR[r.car].name)}</small></td><td class="t">${r.pos === 1 ? U.time(r.time) : '+' + r.gap.toFixed(2).replace('.', ',')}</td></tr>`).join('')}</table><div>${L}<div class="lin"><b>Créditos</b><b class="oroT">+${U.num(o.out.total)}</b></div></div><div class="fila">${bt('repite', 'Otra vez', 'oro xl')}${bt('sale', 'Menú')}</div></div>`;
@@ -134,7 +136,7 @@
       switch (a) {
         case 'ir': this.gi = null; this.close(); G.view.look(v); if (G.view.menuKey) G.showCar(); this.show(v); break;
         case 'correr': this.close(); G.reto = G.rep ? G.rep.o : null; if (G.rep) G.toMenu(); if (!Ev.clave(s.name) && !s.seen.nom) { s.seen.nom = 1; this.d_nombre('correr'); } else G.start('evento'); break;
-        case 'rivales': this.d_rivales(); break; case 'carrera': s.diff = +v; this.close(); G.start('carrera'); break; case 'cerrar': { const t = this.then; this.then = null; this.close(); if (t === 'correr') G.start('evento'); if (G.state === 'pausa') G.resume(); break; }
+        case 'rivales': this.d_rivales(); break; case 'carrera': s.diff = +v; this.close(); G.start('carrera'); break; case 'cerrar': { const t = this.then; this.then = null; this.close(); if (t === 'correr') G.start('evento'); if (G.state === 'pausa') G.resume(); else if (G.state === 'resultado' && G.race && G.race.tr) G.toMenu(); break; }
         case 'nombre': { const n = Ev.limpia($('#d-nom').value); if (n.length < 2) { this.toast('Escribe al menos dos letras o números'); break; } s.name = n; C.save(); const t = this.then; this.then = null; this.close(); if (t === 'correr') G.start('evento'); else if (t === 'enviar') this.d_enviar(); else if (t === 'ponmia') this.act('ponmia'); else this.again(); break; }
         case 'cambianombre': this.d_nombre(this.capa.hidden ? null : 'enviar'); break; case 'enviar': this.d_enviar(); break; case 'bajamsg': { const u = URL.createObjectURL(new Blob([this.msg], { type: 'text/plain' })), l = document.createElement('a'); l.href = u; l.download = 'hispanos-rally-marca.txt'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); break; }
         case 'ver': { const o = v ? G.tabla.m.get(v) : this.mia(); if (o) G.repite(o); break; } case 'verultima': G.repite(G.ultima); break; case 'otravez': G.repite(G.rep.o); break; case 'salrep': G.sal('evento'); break; case 'informe': { const o = G.tabla.m.get(v); if (o) this.d_informe(o); break; }
