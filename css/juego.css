@@ -66,7 +66,7 @@ input[type=text], textarea { width: 100%; background: #0b0c0e; border: .12em sol
 
 /* ---------- Resultado ---------- */
 .res h1 { font-size: 1.7em; color: var(--o); } .res .gran { font-size: 5.2em; font-weight: 900; font-stretch: 72%; font-style: italic; line-height: .86; font-variant-numeric: tabular-nums; } .ver .res .gran, .bajo .res .gran { font-size: 4.1em; } .res .fila .bt { flex: 1 1 8em; } .ver .pan.res { max-height: 74%; }
-.lin { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1em; padding: .3em 0; border-top: 1px solid #ffffff1c; } .lin b { white-space: nowrap; }
+.lin { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1em; padding: .3em 0; border-top: 1px solid #ffffff1c; } .lin b { white-space: nowrap; } .lin.pre { flex-wrap: nowrap; justify-content: flex-start; } .lin.pre b { min-width: 1.9em; } .lin.pre:first-of-type { border-top: 0; }
 
 /* ---------- Marcador ---------- */
 #hud { position: absolute; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; text-shadow: 0 .07em .16em #000a; } #hud[hidden] { display: none; } #hud > * { position: absolute; pointer-events: none; } #hud button { pointer-events: auto; }
