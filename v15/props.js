@@ -105,7 +105,7 @@
   const W1 = col('#f4efe2'), RJ = col('#d3262a'), NG = col('#17191d'), ORO = col('#e4b04a');
 
   PR.build = {
-    pino: () => abeto(11), pinoFar: () => abeto(11, { far: 1 }),
+    pinoNevado: () => abeto(12, { snow: 1 }), pino: () => abeto(11), pinoFar: () => abeto(11, { far: 1 }),
     haya: () => frondoso(HAYA), hayaFar: () => frondoso({ ...HAYA, far: 1 }), olivo: () => frondoso(OLIVO), olivoFar: () => frondoso({ ...OLIVO, far: 1 }), pinoMed: () => frondoso(PINOM), pinoMedFar: () => frondoso({ ...PINOM, far: 1 }), abedul: () => frondoso(ABEDUL), abedulFar: () => frondoso({ ...ABEDUL, far: 1 }),
     cipres: () => cipres(0), cipresFar: () => cipres(1),
     arbusto: () => make(L => { L.blob(0, 0.34, 0, 0.78, 0.52, 0.72, 0, 0.35, copa(G0, G1, -0.2, 0.9), 1, 3, -0.6); L.blob(0.62, 0.22, 0.25, 0.46, 0.36, 0.44, 0, 0.35, copa(G0, G1, -0.2, 0.6), 1, 5, -0.6); }, 41),

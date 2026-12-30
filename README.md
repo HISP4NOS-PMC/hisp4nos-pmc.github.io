@@ -21,6 +21,6 @@ Del 31 de diciembre al 3 de enero hay un reto distinto cada día, de 0:00 a 23:5
 | 2 de enero | A ciegas | Con niebla cerrada |
 | 3 de enero | La bestia | Todos con el Vendaval X sin limitar |
 
-Para probar uno antes de su día, sin que cuente, añade `?reto=1` a la dirección (del 1 al 4). Las marcas se envían y se publican igual que las del evento: el mismo archivo guarda todas.
+Para probar uno antes de su día, sin que cuente, abre su ficha y pulsa «Jugarlo antes, con clave». La clave la tiene la organización. Las marcas se envían y se publican igual que las del evento: el mismo archivo guarda todas.
 
-El código del juego está en la carpeta `v14` y los sonidos en `snd`. La procedencia y la licencia de cada grabación están en `CREDITOS.md`.
+El código del juego está en la carpeta `v15` y los sonidos en `snd`. La procedencia y la licencia de cada grabación están en `CREDITOS.md`.

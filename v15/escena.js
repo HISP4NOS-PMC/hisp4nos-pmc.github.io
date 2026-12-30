@@ -110,7 +110,7 @@
 
     /* ---------- Marcha ---------- */
     /** Deja todo como al principio: fuera del túnel y con el dragón escondido. */
-    reset() { this.t = 0; this.tx = -1; this.boom = -1; this.pas = -1; this.tunel.visible = this.fin.visible = this.h1.visible = this.h2.visible = this.dra.g.visible = this.que.visible = false; this.fuera.visible = true; this.fue.count = this.tro.count = 0; this.tr.length = 0; this.w.oscuro(false); }
+    reset() { this.t = 0; this.tx = -1; this.boom = -1; this.pas = -1; this.tunel.visible = this.fin.visible = this.h1.visible = this.h2.visible = this.dra.g.visible = this.que.visible = false; this.fuera.visible = !this.w.L.atajos; this.fue.count = this.tro.count = 0; this.tr.length = 0; this.w.oscuro(false); }
     fase(f, race, view) {
       const V = race.player;
       if (f === 1) { this.w.oscuro(true); this.fuera.visible = false; this.tunel.visible = true; }
@@ -125,7 +125,7 @@
       this.tro.instanceColor.needsUpdate = true; this.tro.count = this.nT; this.que.position.set(v.x, this.suelo + 0.06, v.z); this.que.visible = true; view.shake = 1.4; view.flash = 1.6; const fx = view.fx; for (let i = 0; i < 46; i++) fx.P.add(v.x + rnd(-1, 1), v.y + rnd(0, 1), v.z + rnd(-1, 1), rnd(-6, 6), rnd(1, 8), rnd(-6, 6), rnd(0.35, 0.9), rnd(0.9, 1.7), rnd(1.6, 3.2), 0.95, i & 1 ? [3, 1.35, 0.3] : [2.6, 0.6, 0.12], 6, -1, 1.6); fx.puff(v.x, v.y + 0.5, v.z, 16, HUMO, 5.2, 0.62, 0, 0); fx.sparks(v.x, v.y + 0.4, v.z, 40, 0, 0);
     }
     update(dt, race, view) {
-      this.t += dt; const t = this.t, cam = view.cam, cp = cam.position, tr = race && race.tr, f = tr ? tr.f : -1, V = race && race.player; for (const q of this.rot) q.offset.y = Math.floor(t * 3.2) & 1 ? 0.5 : 0; this.fuera.visible = f !== 1 && Math.hypot(cp.x - this.exP.x, cp.z - this.exP.z) < 380;      // de lejos no se dibuja
+      this.t += dt; const t = this.t, cam = view.cam, cp = cam.position, tr = race && race.tr, f = tr ? tr.f : -1, V = race && race.player; for (const q of this.rot) q.offset.y = Math.floor(t * 3.2) & 1 ? 0.5 : 0; this.fuera.visible = !this.w.L.atajos && f !== 1 && Math.hypot(cp.x - this.exP.x, cp.z - this.exP.z) < 380;      // de lejos no se dibuja
       if (this.fuera.visible) {                                          // el desconocido llama, señala y se aparta de un salto
         const e = this.exP, d = V ? Math.hypot(V.x - e.x, V.z - e.z) : 99, a = V && d < 75 ? Math.atan2(V.x - e.x, V.z - e.z) : this.exR, s = f >= 0 && f < 2 ? 1 : 0, g = this.ex; this.exS = lerp(this.exS || 0, V ? sat((5 - d) / 2) : 0, 1 - Math.exp(-9 * dt)); const sal = this.exS; this.exG = this.exG == null ? a : this.exG + U.angle(a - this.exG) * (1 - Math.exp(-7 * dt));
         g.rotation.y = this.exG; g.position.set(e.x - Math.sin(a) * sal * 2.2, e.y + Math.abs(Math.sin(t * (s ? 9 : 5.2))) * (s ? 0.5 : 0.22) + sal * 1.5, e.z - Math.cos(a) * sal * 2.2); this.exH.rotation.set(0.05 + Math.sin(t * 5.2) * 0.06, Math.sin(t * 2.1) * 0.22, Math.sin(t * 2.6) * 0.12);

@@ -43,12 +43,14 @@
     cartaReto() { const q = this.G.actual(); if (!q) return ''; const { R, on } = q; return `<button type="button" class="rdia l-${R.luz}" data-a="vereto" data-v="${R.n}">${IC(R.icono)}<span><small>${on ? 'Reto del día' : 'Próximo reto'}</small><b>${esc(R.name)}</b><em${q.prueba ? '>De prueba' : ` data-rel="${R.n}">`}</em></span></button>`; }
     /** Ficha de un reto: en qué consiste, tu marca y los primeros. */
     d_reto(n) {
-      const G = this.G, R = RR.RETO[n], q = G.actual(), on = G.abierto(n), pr = on && q.prueba, m = this.C.marcaDe(n), L = G.tab(n).validas.slice(0, 3);
+      const G = this.G, R = RR.RETO[n], on = G.abierto(n), pr = G.antes(n), m = this.C.marcaDe(n), L = G.tab(n).validas.slice(0, 3);
       this.dialog(`<div class="rtit l-${R.luz}">${IC(R.icono)}<div><small>Reto del ${R.semana} ${R.fecha}</small><h2>${esc(R.name)}</h2></div></div><p><b>${esc(R.lema)}.</b></p><ul class="reglas">${R.reglas.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
         ${m ? `<div class="lin"><span>Tu mejor tiempo</span><b class="oroT">${U.time(m.time)}</b></div>` : ''}${L.length ? `<div>${L.map((o, i) => `<div class="lin"><span>${i + 1}. ${esc(o.name)}</span><b>${U.time(o.time)}</b></div>`).join('')}</div>` : ''}
         ${pr ? '<p class="gris">Estás probándolo antes de tiempo: estas carreras no dejan marca.</p>' : `<p class="gris"><span data-rel="${n}"></span>. Tiene su propia tabla y no toca la del evento.</p>`}
-        ${on ? bt('correr', 'Correr el reto', 'oro xl', `data-v="${n}"`) : ''}${bt('tabla', Ev.estadoReto(R) === 'antes' ? 'Ver todos los retos' : 'Ver la clasificación', on ? '' : 'oro', `data-v="${n}"`)}<button type="button" class="lnk" data-a="cerrar">Volver</button>`); this.tic();
+        ${on ? bt('correr', 'Correr el reto', 'oro xl', `data-v="${n}"`) : Ev.estadoReto(R) === 'antes' ? bt('pideclave', 'Jugarlo antes, con clave', '', `data-v="${n}"`) : ''}${bt('tabla', Ev.estadoReto(R) === 'antes' ? 'Ver todos los retos' : 'Ver la clasificación', on ? '' : 'oro', `data-v="${n}"`)}<button type="button" class="lnk" data-a="cerrar">Volver</button>`); this.tic();
     }
+    /** Jugar un reto antes de su día: hace falta la clave de la organización. */
+    d_clave(n) { this.dialog(`<h2>Jugarlo antes</h2><p>${esc(RR.RETO[n].name)} se abre el ${RR.RETO[n].fecha}. Para probarlo ya, escribe la clave de la organización.</p><input type="text" id="d-cla" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Clave">${bt('ponclave', 'Entrar', 'oro', `data-v="${n}"`)}<button type="button" class="lnk" data-a="cerrar">Volver</button>`); const i = $('#d-cla'); i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') this.act('ponclave', String(n)); }); }
     /** Te han adelantado. N: los nuevos que van por delante, del más rápido al más lento. */
     d_pasado({ d, N, m, primero }) {
       const T = this.G.tab(d), k = Ev.clave(this.s.name), q = N[N.length - 1], p = T.puesto(m.time, k), R = d ? RR.RETO[d] : null, uno = N.length === 1; RR.audio.ui('no');
@@ -84,8 +86,8 @@
         ${this.organiza(0)}</div>`;
     }
     p_tablaReto(d) {
-      const G = this.G, R = RR.RETO[d], m = this.C.marcaDe(d), T = G.tab(d), f = this.filas(20, d), on = G.abierto(d), q = G.actual(), x = Ev.estadoReto(R);
-      return this.nav('evento') + `<div class="pan desl"><h1 style="font-size:2.6em">${esc(R.name)}</h1>${this.pestanas(d)}<div class="sello"><b>${R.semana[0].toUpperCase() + R.semana.slice(1)}, ${R.fecha}</b><span${on && q.prueba ? '>De prueba' : ` data-rel="${d}">`}</span></div><p>${esc(R.lema)}.</p>
+      const G = this.G, R = RR.RETO[d], m = this.C.marcaDe(d), T = G.tab(d), f = this.filas(20, d), on = G.abierto(d), x = Ev.estadoReto(R);
+      return this.nav('evento') + `<div class="pan desl"><h1 style="font-size:2.6em">${esc(R.name)}</h1>${this.pestanas(d)}<div class="sello"><b>${R.semana[0].toUpperCase() + R.semana.slice(1)}, ${R.fecha}</b><span${G.antes(d) ? '>De prueba' : ` data-rel="${d}">`}</span></div><p>${esc(R.lema)}.</p>
         ${f ? `<table class="tabla">${f}</table>` : `<p class="gris">${x === 'antes' ? 'La tabla se estrena cuando se abra el reto.' : x === 'hoy' ? 'Todavía no hay ninguna marca: estrena tú la tabla.' : 'Nadie dejó marca en este reto.'}</p>`}
         ${on ? bt('correr', 'Correr el reto', m ? '' : 'oro', `data-v="${d}"`) : ''}${m && m.ruta && this.cuenta(d) ? bt('enviar', 'Enviar mi marca: ' + U.time(m.time), 'oro', `data-v="${d}"`) : ''}
         <div class="caja"><h3 class="oroT">Cómo funciona</h3><p>Cada día, de 0:00 a 23:59 hora peninsular española, hay un reto distinto con su propia clasificación. Solo cuentan las carreras de ese día y no cambian nada en la tabla del evento.</p><p style="margin-top:.5em">Para salir en la tabla, copia tu código y pégalo en el grupo de Hispanos, igual que en el evento.</p></div>
@@ -177,7 +179,8 @@
         case 'ir': this.gi = null; this.close(); G.view.look(v); if (G.view.menuKey) G.showCar(); this.show(v); break;
         case 'correr': { this.close(); const o = G.rep ? G.rep.o : null, d = o ? o.dia || 0 : +v || 0; G.riv = o; if (G.rep) G.toMenu(); if (!Ev.clave(s.name) && !s.seen.nom) { s.seen.nom = 1; this.d_nombre({ a: 'correr', d }); } else G.start('evento', d); break; }
         case 'contra': { const [d, key] = v.split('|'), o = G.tab(+d).m.get(key); if (!o) break; this.close(); G.riv = o; G.start('evento', +d); break; }
-        case 'vereto': this.d_reto(+v); break; case 'tabla': this.close(); this.last = ''; this.show('evento', +v ? { d: +v } : undefined); break;
+        case 'vereto': this.d_reto(+v); break; case 'pideclave': this.d_clave(+v); break;
+        case 'ponclave': if (G.clave($('#d-cla').value)) { RR.audio.ui('ok'); this.close(); this.again(); this.d_reto(+v); } else { RR.audio.ui('no'); $('#d-cla').value = ''; this.toast('Esa clave no es'); } break; case 'tabla': this.close(); this.last = ''; this.show('evento', +v ? { d: +v } : undefined); break;
         case 'rivales': this.d_rivales(); break; case 'carrera': s.diff = +v; this.close(); G.riv = null; G.start('carrera'); break; case 'cerrar': { const t = this.then; this.then = null; this.close(); if (t && t.a === 'correr') G.start('evento', t.d); if (G.state === 'pausa') G.resume(); else if (G.state === 'resultado' && G.race && G.race.tr) G.toMenu(); break; }
         case 'nombre': { const n = Ev.limpia($('#d-nom').value); if (n.length < 2) { this.toast('Escribe al menos dos letras o números'); break; } s.name = n; C.save(); const t = this.then; this.then = null; this.close(); if (!t) this.again(); else if (t.a === 'correr') G.start('evento', t.d); else if (t.a === 'enviar') this.d_enviar(t.d); else this.act('ponmia'); break; }
         case 'cambianombre': this.d_nombre(this.capa.hidden ? null : { a: 'enviar', d: this.envD }); break; case 'enviar': this.d_enviar(+v); break; case 'bajamsg': { const u = URL.createObjectURL(new Blob([this.msg], { type: 'text/plain' })), l = document.createElement('a'); l.href = u; l.download = 'hispanos-rally-marca.txt'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); break; }
