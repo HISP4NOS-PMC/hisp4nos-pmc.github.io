@@ -6,9 +6,9 @@
   const { clamp, lerp, smooth, sat, damp } = U, col = GX.col, rnd = (a, b) => a + (b - a) * Math.random();
 
   RR.QUALITY = {
-    alta: { id: 'alta', name: 'Alta', far: 1050, near: 260, trees: 620, treeNear: 100, capNear: 380, capFar: 4200, bush: 120, people: 210, shadow: 2048, shR: 50, sky: 1024, fx: 1, msaa: 4, post: 1, bloom: 1, blurN: 8, px: 2.5e6, livery: 1024 },
-    media: { id: 'media', name: 'Media', far: 900, near: 225, trees: 430, treeNear: 62, capNear: 200, capFar: 2400, bush: 75, people: 150, shadow: 1024, shR: 36, sky: 512, fx: 0.6, msaa: 2, post: 1, bloom: 0, blurN: 5, px: 1.4e6, livery: 1024 },
-    baja: { id: 'baja', name: 'Baja', far: 640, near: 180, trees: 290, treeNear: 36, capNear: 90, capFar: 1300, bush: 44, people: 95, shadow: 0, sky: 512, fx: 0.35, msaa: 0, post: 0, bloom: 0, px: 0.9e6, livery: 512 }
+    alta: { id: 'alta', name: 'Alta', far: 1050, near: 260, trees: 620, treeNear: 100, capNear: 380, capFar: 4200, bush: 120, people: 210, shadow: 2048, shR: 50, sky: 1024, fx: 1, msaa: 4, post: 1, bloom: 1, blurN: 8, px: 3.4e6, min: 0.70, livery: 1024 },
+    media: { id: 'media', name: 'Media', far: 900, near: 225, trees: 430, treeNear: 62, capNear: 200, capFar: 2400, bush: 75, people: 150, shadow: 1024, shR: 36, sky: 512, fx: 0.6, msaa: 2, post: 1, bloom: 0, blurN: 5, px: 2.1e6, min: 0.68, livery: 1024 },
+    baja: { id: 'baja', name: 'Baja', far: 640, near: 180, trees: 290, treeNear: 36, capNear: 90, capFar: 1300, bush: 44, people: 95, shadow: 0, sky: 512, fx: 0.35, msaa: 0, post: 0, bloom: 0, px: 1.25e6, min: 0.66, livery: 512 }
   };
   const CAMS = [{ id: 'lejana', name: 'Lejana', d: 7.3, h: 2.75, la: 6.4, ly: 0.95, fov: 55 }, { id: 'cercana', name: 'Cercana', d: 5.4, h: 2.05, la: 6, ly: 0.85, fov: 60 }, { id: 'capo', name: 'Capó', hood: 1, fov: 68 }, { id: 'aerea', name: 'Aérea', top: 1, d: 15, h: 19, la: 9, ly: 0, fov: 46 }, { id: 'tele', name: 'Televisión', tele: 1, fov: 40 }];
   RR.CAMS = CAMS; RR.CAMARAS = 4;                                          // la de televisión solo está en las repeticiones
@@ -17,30 +17,34 @@
 
   class View {
     constructor(canvas) {
-      this.cv = canvas; const R = this.R = new T3.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+      /* Sin tarjeta gráfica todo lo dibuja el procesador: se quita el suavizado, que cuesta el doble, y se gasta en nitidez */
+      this.soft = false; try { const p = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); if (p) { const x = p.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } else this.soft = !!document.createElement('canvas').getContext('webgl2'); } catch (e) { }
+      this.cv = canvas; const R = this.R = new T3.WebGLRenderer({ canvas, antialias: !this.soft, powerPreference: 'high-performance', stencil: false });
       R.toneMapping = T3.CustomToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFSoftShadowMap; R.setClearColor('#101114', 1);
-      this.scene = new T3.Scene(); this.cam = new T3.PerspectiveCamera(55, 1, 0.15, 2200); this.q = RR.QUALITY.media; this.scale = this.ceil = 1; this.ft = 16.7; this.slow = this.fast = 0; this.w = this.h = 2; this.cars = []; this.ghosts = []; this.shake = this.flash = 0; this.mode = 'nada'; this.camMode = 0; this.shiftX = this.shiftY = 0; this.effects = true; this.focus = new T3.Vector3(); this.lk = new T3.Vector3();
+      this.scene = new T3.Scene(); this.cam = new T3.PerspectiveCamera(55, 1, 0.15, 2200); this.q = RR.QUALITY.media; this.scale = 1; this.ft = 16.7; this.ad = { t: 0, n: 0, s: 0, bien: 0, espera: 0, salta: 0, techo: 1, prueba: null }; this.w = this.h = 2; this.cars = []; this.ghosts = []; this.shake = this.flash = 0; this.mode = 'nada'; this.camMode = 0; this.shiftX = this.shiftY = 0; this.effects = true; this.focus = new T3.Vector3(); this.lk = new T3.Vector3();
       this.shot = SHOTS.menu.slice(); this.cur = SHOTS.menu.slice(); this.shotName = 'menu'; this.drag = 0; this.slide = 0; this.mt = 0;
       this.canPost = R.capabilities.isWebGL2 && (R.extensions.has('EXT_color_buffer_half_float') || R.extensions.has('EXT_color_buffer_float'));
       this.lost = false; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.onLost && this.onLost(); }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.onRestored && this.onRestored(); });
     }
-    setQuality(id) { const q = RR.QUALITY[id] || RR.QUALITY.media; if (this.q === q && this.qset) return false; this.q = q; this.qset = true; this.R.shadowMap.enabled = !!q.shadow; if (this.post) { this.post.dispose(); this.post = null; } if (q.post && this.canPost) this.post = new RR.Post(this.R, q); this.scale = this.ceil = 1; this.resize(this.w, this.h); return true; }
+    setQuality(id) { const q = RR.QUALITY[id] || RR.QUALITY.media; if (this.q === q && this.qset) return false; this.q = q; this.qset = true; this.R.shadowMap.enabled = !!q.shadow; if (this.post) { this.post.dispose(); this.post = null; } if (q.post && this.canPost) this.post = new RR.Post(this.R, q); this.scale = this.ad.techo = 1; this.ad.espera = 0; this.ad.prueba = null; this.pintado = false; this.resize(this.w, this.h); return true; }
     resize(w, h) {
-      this.w = Math.max(2, w | 0); this.h = Math.max(2, h | 0); const dpr = Math.min(window.devicePixelRatio || 1, 2.5), pr = Math.min(dpr, Math.sqrt(this.q.px / (this.w * this.h))) * this.scale;
-      this.R.setPixelRatio(pr); this.R.setSize(this.w, this.h, false); if (this.post) this.post.size(Math.max(8, Math.round(this.w * pr)), Math.max(8, Math.round(this.h * pr))); this.cam.aspect = this.w / this.h; this.applyShift();
+      this.w = Math.max(2, w | 0); this.h = Math.max(2, h | 0); this.cam.aspect = this.w / this.h; this.applyShift(); this.talla(); if (this.pintado) this.draw();
     }
+    /** Cambia la resolución de dibujo. Eso vacía el lienzo: hay que dibujar en el mismo fotograma o se ve un parpadeo negro. */
+    talla() { this.pend = false; const dpr = Math.min(window.devicePixelRatio || 1, 2.5), pr = Math.min(dpr, Math.sqrt((this.soft ? Math.max(this.q.px, 2.1e6) : this.q.px) / (this.w * this.h))) * this.scale; this.R.setPixelRatio(pr); this.R.setSize(this.w, this.h, false); if (this.post) this.post.size(Math.max(8, Math.round(this.w * pr)), Math.max(8, Math.round(this.h * pr))); }
     applyShift() { const c = this.cam; if (this.shiftX || this.shiftY) c.setViewOffset(this.w, this.h, -this.shiftX * this.w, -this.shiftY * this.h, this.w, this.h); else c.clearViewOffset(); c.updateProjectionMatrix(); }
     setShift(x, y) { if (x === this.shiftX && y === this.shiftY) return; this.shiftX = x; this.shiftY = y; this.applyShift(); }
     /** FOV vertical que garantiza un campo horizontal suficiente en vertical (móvil). */
     fov(f) { const a = this.w / this.h, v = f * Math.PI / 180, need = 2 * Math.atan(Math.tan(25 * Math.PI / 180) / a); return Math.min(86, Math.max(v, need) * 180 / Math.PI + (need > v ? (f - 55) * 0.5 : 0)); }
-    /** Resolución dinámica: baja si va lento y prueba a subir si sobra tiempo. */
+    /** Resolución dinámica, medida en ventanas de poco más de un segundo. Si bajar no hace que vaya más rápido (ahorro de batería, pantallas a 30 Hz, procesador al límite) se vuelve a la nitidez de antes. */
     adapt(ms) {
-      if (ms > 250) return; this.ft = lerp(this.ft, ms, 0.06);
-      if (this.ft > 21.5) { this.slow += ms; this.fast = 0; } else if (this.ft < 17.6) { this.fast += ms; this.slow = 0; } else { this.slow = this.fast = 0; }
-      if (this.slow > 1100 && this.scale > 0.56) { this.ceil = Math.max(0.55, this.scale - 0.02); this.scale = Math.max(0.55, this.scale * 0.86); this.slow = 0; this.ft = 17; this.resize(this.w, this.h); }
-      else if (this.slow > 4500 && this.scale <= 0.56) { this.slow = 0; this.starved = (this.starved || 0) + 1; }
-      else if (this.fast > 9000 && this.scale < this.ceil) { this.scale = Math.min(this.ceil, this.scale + 0.07); this.fast = 0; this.resize(this.w, this.h); }
+      if (ms > 250) return; const A = this.ad, q = this.q; this.ft = lerp(this.ft, ms, 0.06); A.t += ms; A.n++; A.espera = Math.max(0, A.espera - ms); if (A.t < 1200) return;
+      const m = A.t / A.n; A.t = A.n = 0; if (A.salta) { A.salta--; return; } const min = this.soft ? 0.55 : q.min || 0.66;
+      if (A.prueba) { const p = A.prueba; A.prueba = null; if (m > p.m * 0.94) { this.escala(p.e); A.espera = 30000; if (m > 34 && !p.tope) this.starved = (this.starved || 0) + 1; return; } }
+      if (m > 25) { A.bien = 0; if (A.espera) return; if (this.scale > min + 0.01) { A.prueba = { e: this.scale, m }; A.techo = Math.max(min, this.scale * 0.95); this.escala(Math.max(min, this.scale * 0.84)); } else if (m > 34) { this.starved = (this.starved || 0) + 1; A.espera = 6000; } }
+      else if (m < 19.5 && this.scale < A.techo - 0.01) { if (++A.bien > 4) { A.bien = 0; this.escala(Math.min(A.techo, this.scale * 1.1)); } } else if (++A.bien > 50) { A.bien = 0; A.techo = 1; }
     }
+    escala(e) { this.scale = e; this.pend = true; this.ad.salta = 1; }
 
     /* ---------- Mundo: se carga una vez ---------- */
     async loadWorld(T, tick) {
@@ -48,6 +52,8 @@
       const w = this.world = new RR.World(this.R, T, this.q); let i = 0; for (const msg of w.build()) await tick(Math.min(1, ++i / 15), msg);
       this.scene.add(w.root); this.scene.fog = w.fog; this.fx = new RR.Effects(w.root, T, this.q); this.fx.light(w.sun, w.hemi, w.fog); w.fx = this.fx; this.shadowBlob(); this.mode = 'menu';
     }
+    /** Cambia la luz del mundo ya cargado y con ella los reflejos de los coches. Devuelve si ha cambiado. */
+    luz(id) { const w = this.world; if (!w || !w.ponLuz(id)) return false; RR.luz = id; this.fx.light(w.sun, w.hemi, w.fog); this.fx.lluvia = !!w.L.rain; for (const m of [this.menuCar, ...this.cars]) if (m) m.setEnv(w.env); return true; }
     dropMenuCar() { if (this.menuCar) { this.menuCar.dispose(); this.menuCar = null; this.menuKey = ''; } }
     /** Coche de los menús, aparcado ante el pórtico de salida y mirando a la cámara. dir: sentido de entrada. */
     show(id, paint, num, dir) {
@@ -111,18 +117,18 @@
       const P = race.pose(me); this.camera(dt); const cp = this.cam.position, M = MM, X = VX, Y = VY, Z = VZ; let bi = 0; if (!paused) fx.update(dt);
       for (const c of race.cars) {
         const m = c.mesh, q = race.pose(c), d = Math.hypot(q.x - cp.x, q.z - cp.z); m.root.visible = !(c.me && (tf > 4 || CAMS[this.camMode].hood && race.state !== 'meta' && tf < 2)) && !(tf === 1 && !c.me) && d < 620; m.sync(c.v, q); if (!m.root.visible && !c.me) continue;
-        const br = c.v.input.brk > 0.1 && !c.v.rev && !c.v.hold; m.setLights(0.22, br ? 2.4 : 0.22, c.v.rev ? 2 : 0.05, 0.12);
+        const br = c.v.input.brk > 0.1 && !c.v.rev && !c.v.hold, f = w.L.faros || 0; m.setLights(0.22 + 2.4 * f, br ? 2.4 + f : 0.22 + 0.7 * f, c.v.rev ? 2 : 0.05, 0.12 + 2 * f);
         if (!paused) { const S = RR.SURF[c.v.w[3].surf].id, r = { barro: 0.030, tierra: 0.0035, grava: 0.003, hierba: 0.006 }[S] || 0; m.uni.dirt.value = clamp(m.uni.dirt.value + r * dt * sat(c.v.speed / 18), 0, 0.42); if (d < 150) { fx.car(c, dt, c.me ? 1 : d < 60 ? 0.5 : 0.25, c.id); if (c.me && w.def.zonas[race.T.zona[c.v.hint]].id === 'hayedo' && c.v.speed > 12 && Math.random() < dt * 9) fx.leaves(q.x, q.y, q.z, c.v.vx, c.v.vz, LEAF); } }
         // Sombra de contacto
         if (d < 130 && bi < 8 && !(c.me && tf > 4)) { const g = race.T.ground(q.x, q.z, c.v.hint, G0), hh = clamp(1 - (q.y - c.v.p.cg - g.h) / 2.4, 0, 1); if (hh > 0.02) { Y.set(g.nx, g.ny, g.nz); Z.set(c.v.R[2], 0, c.v.R[8]); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); M.makeBasis(X.multiplyScalar(m.car.W * 1.42 * (0.7 + 0.3 * hh)), Y, Z.multiplyScalar(m.car.L * 1.24 * (0.7 + 0.3 * hh))); M.setPosition(q.x, g.h + 0.045, q.z); this.blob.setMatrixAt(bi++, M); } }
       }
       this.blob.count = bi; this.blob.instanceMatrix.needsUpdate = true;
-      if (this.ghosts.length) this.moveGhosts(race, P); if (w.esc) w.esc.update(paused ? 0 : dt, race, this);
+      if (this.ghosts.length) this.moveGhosts(race, P); if (w.esc) w.esc.update(paused ? 0 : dt, race, this); w.clima.update(paused ? 0 : dt, this.cam, race);
       this.focus.set(P.x, P.y, P.z); w.update(paused ? 0 : dt, this.cam, this.focus); fx.flush();
-      if (this.post) { const u = this.post.u, k = this.effects ? smooth(20, 58, v.speed) : 0; u.blur.value = damp(u.blur.value, this.fin ? 0 : k * 0.085 + (v.launch > 0 ? 0.03 : 0), 6, dt || 0.016); this.flash = Math.max(0, this.flash - dt * 2.2); u.flash.value = this.flash * 0.22; }
+      if (this.post) { const u = this.post.u, k = this.effects ? smooth(28, 62, v.speed) : 0; u.blur.value = damp(u.blur.value, this.fin ? 0 : k * 0.030 + (v.launch > 0 ? 0.015 : 0), 6, dt || 0.016); this.flash = Math.max(0, this.flash - dt * 2.2); u.flash.value = this.flash * 0.22; }
       this.R.toneMappingExposure = w.exp; this.draw();
     }
-    draw() { if (this.lost) return; if (this.post) this.post.render(this.scene, this.cam); else { this.R.setRenderTarget(null); this.R.render(this.scene, this.cam); } }
+    draw() { if (this.lost) return; if (this.pend) this.talla(); this.pintado = true; if (this.post) this.post.render(this.scene, this.cam); else { this.R.setRenderTarget(null); this.R.render(this.scene, this.cam); } }
 
     /** Traduce los sucesos físicos a efectos visibles y sonoros. */
     events(c, dt) {

@@ -125,6 +125,7 @@
   /* Formatos */
   /** 65.3321 -> 1:05,332 */
   U.time = function (t) { if (t == null || !isFinite(t)) return '–:––,–––'; const c = Math.round(Math.abs(t) * 1000), z = (n, k) => String(n).padStart(k, '0'); return (t < 0 ? '−' : '') + Math.floor(c / 60000) + ':' + z(Math.floor(c / 1000) % 60, 2) + ',' + z(c % 1000, 3); };
+  U.seg = t => Math.abs(t).toFixed(3).replace('.', ',') + ' s';
   U.delta = t => (t >= 0 ? '+' : '−') + Math.abs(t).toFixed(2).replace('.', ',');
   U.num = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   U.esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

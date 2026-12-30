@@ -23,4 +23,4 @@ Del 31 de diciembre al 3 de enero hay un reto distinto cada día, de 0:00 a 23:5
 
 Para probar uno antes de su día, sin que cuente, añade `?reto=1` a la dirección (del 1 al 4). Las marcas se envían y se publican igual que las del evento: el mismo archivo guarda todas.
 
-El código del juego está en la carpeta `v12`.
+El código del juego está en la carpeta `v13`.

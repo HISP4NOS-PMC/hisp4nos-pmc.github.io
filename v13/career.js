@@ -20,6 +20,14 @@
     load() { try { const o = JSON.parse(localStorage.getItem(KEY)); if (Career.valid(o)) { this.adopt(o); return true; } } catch (e) { } return false; }
     save() { this.s.rev++; this.s.at = Date.now(); this.saveLocal(); clearTimeout(this.tm); this.tm = setTimeout(() => this.push(), 1200); }
     saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); this.localOk = true; } catch (e) { this.localOk = false; } }
+    /** Otra pestaña del juego ha guardado: se adopta lo más nuevo sin perder la mejor marca de ninguna de las dos. Devuelve si ha cambiado algo. */
+    otra(json) {
+      try {
+        const o = JSON.parse(json), s = this.s; if (!Career.valid(o)) return false; const nueva = o.rev >= s.rev, borrada = nueva && !Object.keys(o.ev || {}).length && !(o.stats && o.stats.runs), E = nueva ? s.ev : o.ev || {}; if (nueva) this.adopt(o); let c = false;
+        if (!borrada) for (const k in E) { const a = this.s.ev[k], b = E[k]; if (b && (!a || (!!b.ruta === !!a.ruta ? b.time < a.time : !!b.ruta))) { this.s.ev[k] = b; c = true; } }
+        if (c || !nueva) { this.s.rev = Math.max(this.s.rev, o.rev) + (nueva ? 1 : 0); this.saveLocal(); } return nueva || c;
+      } catch (e) { return false; }
+    }
     /** Copia de la partida en la cuenta de quien juega, si la página la ofrece y puede escribir. */
     async connect(db, uid, onChange) {
       try {
@@ -39,7 +47,9 @@
     get car() { return RR.CAR[this.s.car]; }
     get mine() { return this.s.cars[this.s.car]; }
     /** Mejor marca en el evento actual: {time, gates, splits, car, at, res, ruta, n} o null. Sin ruta (versión antigua) no cuenta. */
-    get marca() { return this.s.ev[RR.EVENTO.id] || null; }
+    get marca() { return this.marcaDe(0); }
+    /** La del evento (0) o la de un reto del día. */
+    marcaDe(d) { return this.s.ev[RR.Ev.id(d)] || null; }
     owns(id) { return !!this.s.cars[id]; }
     up(id) { const c = this.s.cars[id]; return c ? c.up : blankUp(); }
     buyCar(id) { const c = RR.CAR[id]; if (this.owns(id) || this.s.money < c.price) return false; this.s.money -= c.price; this.s.cars[id] = { up: blankUp(), paint: RR.CARS.indexOf(c) % RR.PAINTS.length }; this.s.car = id; this.save(); return true; }
@@ -56,14 +66,15 @@
       st.km += r.km; st.drift += r.drift || 0; st.air = Math.max(st.air, r.air || 0); st.top = Math.max(st.top, r.top || 0); st.time += r.time;
       if (r.mode === 'carrera') { const w = RR.reward(r.diff, r.pos, r.style); st.races++; add(r.pos === 1 ? 'Victoria' : r.pos + '.º puesto', w.race); add('Estilo (' + U.num(r.style) + ' puntos)', w.style); if (r.pos === 1) st.wins++; if (r.pos <= 3) st.podiums++; const b = s.best[r.diff] || (s.best[r.diff] = { pos: 0, time: 0 }); if (!b.pos || r.pos < b.pos) b.pos = r.pos; if (!b.time || r.time < b.time) b.time = r.time; }
       else {
-        st.runs++; const id = RR.EVENTO.id, q = this.marca, was = q ? this.medal(q.time) : 0, m = out.medal = this.medal(r.time), mn = m ? RR.MEDALLAS.find(x => x.id === m).name.toLowerCase() : ''; out.prev = q ? q.time : 0;
-        add('Tramo completado', 300); if (m) add('Medalla de ' + mn, [0, 150, 300, 500][m]); if (m > was) add('Primera vez con ' + mn, [0, 600, 1200, 2500][m]); add('Estilo (' + U.num(r.style) + ' puntos)', Math.min(350, r.style * 0.08));
+        const d = r.dia || 0; st.runs++; const id = RR.Ev.id(d), q = r.prueba ? null : this.marcaDe(d), was = q && !d ? this.medal(q.time) : 0, m = out.medal = d ? 0 : this.medal(r.time), mn = m ? RR.MEDALLAS.find(x => x.id === m).name.toLowerCase() : ''; out.prev = q ? q.time : 0;
+        add(d ? 'Reto del día completado' : 'Tramo completado', d ? 400 : 300); if (m) add('Medalla de ' + mn, [0, 150, 300, 500][m]); if (m > was) add('Primera vez con ' + mn, [0, 600, 1200, 2500][m]); add('Estilo (' + U.num(r.style) + ' puntos)', Math.min(350, r.style * 0.08));
         const v = !!r.ruta, w = !!q && !!q.ruta; if (q && v && !w) { out.vieja = q.time; out.prev = 0; }      // la primera con repetición sustituye a la antigua aunque sea más lenta
-        if (!q || (v === w ? r.time < q.time : v)) { out.record = true; if (q && r.time < q.time) add('Mejor marca personal', 250); s.ev[id] = { time: r.time, gates: r.gates, splits: r.splits.map(x => Math.round(x * 100) / 100), car: r.carId, at: Date.now(), res: r.res, ruta: r.ruta || '', n: (q ? q.n : 0) + 1 }; } else q.n = (q.n || 0) + 1;
+        if (r.prueba) out.prueba = true;      // antes de su día se puede probar un reto, pero no deja marca
+        else if (!q || (v === w ? r.time < q.time : v)) { out.record = true; if (q && r.time < q.time) add('Mejor marca personal', 250); s.ev[id] = { time: r.time, gates: r.gates, splits: r.splits.map(x => Math.round(x * 100) / 100), car: r.carId, at: Date.now(), res: r.res, ruta: r.ruta || '', n: (q ? q.n : 0) + 1, ...(d ? { dia: d } : {}) }; } else q.n = (q.n || 0) + 1;
       }
       s.money += out.total; this.save(); return out;
     }
   }
-  RR.Career = Career;
+  Career.KEY = KEY; RR.Career = Career;
   if (typeof module !== 'undefined') module.exports = RR;
 })(typeof window !== 'undefined' ? window : globalThis);

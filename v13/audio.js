@@ -76,7 +76,7 @@
     init() {
       if (this.ok) { if (this.ctx.state !== 'running' && !this.hidden) this.ctx.resume().catch(() => { }); return; }
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      try { this.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { return; }
+      try { this.ctx = new AC({ latencyHint: this.lento ? 0.12 : 0.05 }); } catch (e) { try { this.ctx = new AC(); } catch (e2) { return; } }      // con colchón: si el equipo va justo, el sonido no se corta
       const c = this.ctx; this.master = c.createGain(); this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -15; this.comp.ratio.value = 4.5; this.comp.attack.value = 0.004; this.comp.release.value = 0.18; this.master.connect(this.comp); this.comp.connect(c.destination);
       this.bus = {}; for (const k of ['motor', 'fx', 'music']) { this.bus[k] = c.createGain(); this.bus[k].connect(this.master); }
       this.ok = true; this.applyVol(); this.r = U.rng(99); c.resume().catch(() => { });
@@ -85,6 +85,8 @@
     }
     applyVol() { if (!this.ok) return; const t = this.ctx.currentTime, v = this.vol; this.master.gain.setTargetAtTime(v.master * 0.9, t, 0.05); this.bus.motor.gain.setTargetAtTime(v.motor, t, 0.05); this.bus.fx.gain.setTargetAtTime(v.fx, t, 0.05); this.bus.music.gain.setTargetAtTime(this.musicOn ? v.music * 0.62 : 0, t, 0.08); }
     setHidden(h) { this.hidden = h; if (!this.ok) return; if (h) this.ctx.suspend().catch(() => { }); else this.ctx.resume().catch(() => { }); }
+    /** Prepara los sonidos de uno en uno mientras se está en el menú, para no hacerlo en plena carrera. Devuelve si queda alguno. */
+    calienta() { if (!this.ok) return true; for (const k in BUF) if (!this.B[k]) { this.buf(k); return true; } return false; }
     buf(k) { let b = this.B[k]; if (b) return b; const x = BUF[k](this.r); b = this.ctx.createBuffer(1, x.length, SR); b.copyToChannel(x, 0); return (this.B[k] = b); }
     loop(k, dest, rate) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf(k); s.loop = true; s.playbackRate.value = rate || 1; g.gain.value = 0; s.connect(g); g.connect(dest); s.start(0, R() * s.buffer.duration); return { s, g }; }
     shot(k, vol, rate, dest, when, pan) { if (!this.ok || vol < 0.004) return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf(k); s.playbackRate.value = rate || 1; g.gain.value = vol; s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(dest || this.bus.fx); } else g.connect(dest || this.bus.fx); s.start(when || 0); }
@@ -102,7 +104,7 @@
       N0.whine = osc('sawtooth', 200); const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 1600; wf.Q.value = 0.8; N0.whine.g.connect(wf); wf.connect(mb); N0.wf = wf;
       if (E.turbo) { N0.turbo = osc('sine', 5000); N0.turbo.g.connect(mb); const s = this.loop('viento', mb, 2.4); reg(s.s); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 4200; f.Q.value = 2.5; s.g.disconnect(); s.g.connect(f); f.connect(mb); N0.tn = s; N0.tf = f; }
       for (const k of ['grava', 'rodar', 'nieve', 'agua', 'viento', 'chirrido', 'publico']) { const l = this.loop(k, this.raceBus, 1); reg(l.s); N0[k] = l; }
-      const slip = this.loop('grava', this.raceBus, 0.82); reg(slip.s); N0.slip = slip; const L = RR.LIGHTS && RR.LIGHTS[race.T.def.light]; if (L && L.rain) { const q = this.loop('lluvia', this.raceBus, 1); reg(q.s); q.g.gain.value = 0.16; }
+      const slip = this.loop('grava', this.raceBus, 0.82); reg(slip.s); N0.slip = slip; const L = RR.LIGHTS && RR.LIGHTS[RR.luz]; if (L && L.rain) { const q = this.loop('lluvia', this.raceBus, 1); reg(q.s); q.g.gain.value = 0.30; }
       const br = this.loop('agua', this.raceBus, 1.9); reg(br.s); N0.brake = br;
       // Tres voces para los rivales más próximos
       N0.riv = []; for (let i = 0; i < Math.min(3, race.cars.length - 1); i++) { const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : null; g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 2400; f.connect(g); if (p) { g.connect(p); p.connect(mb); } else g.connect(mb); N0.riv.push({ g, f, p, id: -1, s: null }); }
@@ -132,7 +134,7 @@
       this.ambient(dt);
     }
     ambient(dt) {
-      if ((this.birdT -= dt) > 0) return; const T = this.race.T, L = T.def.light, night = L === 'noche' || L === 'aurora'; this.birdT = 0.7 + R() * 3.2; const t = this.ctx.currentTime, d = this.raceBus;
+      if ((this.birdT -= dt) > 0) return; const T = this.race.T, L = RR.luz, night = L === 'noche' || L === 'lluvia'; this.birdT = 0.7 + R() * 3.2; const t = this.ctx.currentTime, d = this.raceBus;
       if (T.env === 'bosque' && !night) { const f = 2300 + R() * 2200, k = 2 + Math.floor(R() * 4); for (let i = 0; i < k; i++) this.tone(f * (0.9 + R() * 0.3), f * (0.8 + R() * 0.5), 0.07 + R() * 0.06, 0.012, 'sine', t + i * (0.09 + R() * 0.05), d); }
       else if (T.env === 'asfalto' && L === 'mediodia') { for (let i = 0; i < 14; i++) this.tone(4300 + R() * 120, 4200, 0.03, 0.006, 'triangle', t + i * 0.052, d); }
       else if (night && T.env === 'desierto') { for (let i = 0; i < 3; i++) this.tone(3900, 3900, 0.05, 0.007, 'sine', t + i * 0.09, d); }
@@ -171,11 +173,15 @@
     }
     fuego(d) { if (!this.ok) return; const t = this.ctx.currentTime; this.soplo(d, 1.0, 420, 1500, 0.5, 1.5); this.soplo(d, 0.5, 2600, 1200, 0.6, 2.4); for (let i = 0; i < 9; i++) this.shot('petardo', 0.25 + R() * 0.25, 0.5 + R() * 0.5, null, t + R() * d); }
     explota(k) { if (!this.ok) return; k *= 0.74; const t = this.ctx.currentTime; this.shot('golpe', 1.0 * k, 0.45); this.shot('bombo', 1.0 * k, 0.5); this.shot('petardo', 0.8 * k, 0.4); this.soplo(1.3 * k + 0.2, 1.0 * k, 1800, 90, 0.5, 1.1, 'lowpass'); if (k > 0.6) { for (let i = 0; i < 9; i++) this.shot(i & 1 ? 'chapa' : 'plastico', 0.28, 0.8 + R() * 0.9, null, t + 0.25 + R() * 1.1); } }
+    /** Trueno de los retos con tormenta, dentro de d segundos. */
+    trueno(d) { if (!this.ok) return; const t = this.ctx.currentTime + d, k = 1.1 - d * 0.35; this.soplo(2.6, 0.62 * k, 420, 62, 0.4, 0.55, 'lowpass', t); this.soplo(1.1, 0.34 * k, 900, 160, 0.6, 0.8, 'lowpass', t); for (let i = 0; i < 5; i++) this.shot('golpe', (0.42 - i * 0.06) * k, 0.34 + R() * 0.2, null, t + 0.05 + i * (0.16 + R() * 0.14)); }
+    /** Cohete que estalla a m metros: llega el estampido y luego el crepitar. */
+    cohete(m) { if (!this.ok) return; const t = this.ctx.currentTime + m / 420, k = clamp(70 / m, 0.15, 0.5); this.shot('golpe', 0.62 * k, 0.6 + R() * 0.2, null, t); this.shot('petardo', 0.5 * k, 0.45 + R() * 0.2, null, t); for (let i = 0; i < 7; i++) this.shot('petardo', 0.16 * k, 1.5 + R() * 1.2, null, t + 0.45 + R() * 0.9, R() * 1.4 - 0.7); }
     risa() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) { const f = 128 - i * 9, q = t + i * 0.19; this.synth(f, q, 0.13, 0.30, 'sawtooth', 620 - i * 40, 3.2, this.bus.fx); this.synth(f * 0.5, q, 0.14, 0.24, 'square', 380, 1.2, this.bus.fx); this.soplo(0.12, 0.22, 700, 420, 1.4, 1.0, 'bandpass', q); } }
     /** El dragón habla: un gruñido por sílaba y, si el navegador tiene voz en español, la frase en muy grave. */
     habla(txt) {
-      const voz = this.voiceOn && this.hasVoice(); this.decir(txt, 0.1, 0.92); if (!this.ok) return; const t = this.ctx.currentTime, v = voz ? 0.12 : 0.30, S = [66, 74, 62, 70, 78, 66, 60, 74, 82, 70, 92, 78, 66, 54];
-      S.forEach((f, i) => { const q = t + 0.05 + i * 0.16, d = i === 13 ? 0.30 : 0.12; this.synth(f, q, d, v, 'sawtooth', 460 + (i * 53 % 7) * 75, 4.2, this.bus.fx); this.synth(f * 0.5, q, d, v * 0.8, 'square', 340, 1.2, this.bus.fx); });
+      const voz = this.voiceOn && this.hasVoice(); this.decir(txt, 0.1, 0.92); if (!this.ok) return; const t = this.ctx.currentTime, v = voz ? 0.12 : 0.30, S = [66, 74, 62, 70, 78, 66, 60, 74, 82, 70, 92, 78, 66].slice(0, Math.max(4, Math.round(txt.length / 3)) - 1).concat(54);
+      S.forEach((f, i) => { const q = t + 0.05 + i * 0.16, d = i === S.length - 1 ? 0.30 : 0.12; this.synth(f, q, d, v, 'sawtooth', 460 + (i * 53 % 7) * 75, 4.2, this.bus.fx); this.synth(f * 0.5, q, d, v * 0.8, 'square', 340, 1.2, this.bus.fx); });
     }
     /** Musiquilla de máquina recreativa al perder. */
     perdiste() { if (!this.ok) return; const t = this.ctx.currentTime; [[392, 0], [370, 0.17], [349, 0.34], [330, 0.51], [262, 0.80], [196, 1.02], [131, 1.24]].forEach(([f, d], i) => { this.tone(f, f, i > 3 ? 0.2 : 0.15, 0.10, 'square', t + d); this.tone(f / 2, f / 2, i > 3 ? 0.22 : 0.15, 0.09, 'triangle', t + d); }); }
@@ -187,10 +193,10 @@
     speak(txt, urgent) { if (!this.voiceOn || !this.hasVoice()) return; const s = window.speechSynthesis; try { if (urgent) s.cancel(); else if (s.speaking && s.pending) return; const u = new SpeechSynthesisUtterance(txt); u.voice = this.voices.find(v => /es[-_]ES/i.test(v.lang)) || this.voices[0]; u.lang = u.voice.lang; u.rate = 1.32; u.pitch = 0.95; u.volume = Math.min(1, this.vol.master * 1.15); s.speak(u); } catch (e) { } }
 
     /* ---------- Música ---------- */
-    play(name) { if (!this.ok) { this.pendingSong = name; return; } if (this.song === name) return; this.song = name; if (!name) { clearInterval(this.tm); this.tm = null; return; } this.S = SONGS[name]; this.step = 0; this.next = this.ctx.currentTime + 0.12; if (!this.tm) this.tm = setInterval(() => this.sched(), 40); }
+    play(name) { if (!this.ok) { this.pendingSong = name; return; } if (this.song === name) return; this.song = name; const c = this.ctx, v = this.sbus; if (v) { v.gain.setTargetAtTime(0, c.currentTime, 0.07); setTimeout(() => v.disconnect(), 900); this.sbus = null; } if (!name) { clearInterval(this.tm); this.tm = null; return; } this.sbus = c.createGain(); this.sbus.connect(this.bus.music); this.S = SONGS[name]; this.step = 0; this.next = this.ctx.currentTime + 0.12; if (!this.tm) this.tm = setInterval(() => this.sched(), 40); }
     sched() {
-      if (!this.S || !this.musicOn || this.ctx.state !== 'running') { this.next = this.ctx ? this.ctx.currentTime + 0.1 : 0; return; } const S = this.S, c = this.ctx, d6 = 60 / S.bpm / 4, out = this.bus.music; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
-      while (this.next < c.currentTime + 0.16) {
+      if (!this.S || !this.musicOn || this.ctx.state !== 'running') { this.next = this.ctx ? this.ctx.currentTime + 0.1 : 0; return; } const S = this.S, c = this.ctx, d6 = 60 / S.bpm / 4, out = this.sbus; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
+      while (this.next < c.currentTime + 1.1) {      // más de un segundo por delante: un tirón de imagen no corta la música
         const st = this.step, i = st % 16, bar = Math.floor(st / 16), sec = Math.floor(bar / 8) % 4, ch = S.ch[bar % 8], t = this.next + (i & 1 ? d6 * 0.06 : 0), root = ch[0], full = S.lead ? sec > 0 : true, brk = S.lead && sec === 3 && bar % 8 < 4;
         if (S.kick[i] === 'x' && !brk) this.shot('bombo', 0.62 * S.g, 1, out, t); if (S.snare[i] === 'x' && !brk) this.shot('caja', 0.36 * S.g, 1, out, t); if (S.hat[i] === 'x') this.shot('plato', (i % 4 === 2 ? 0.17 : 0.10) * S.g, 1, out, t); if (st % 128 === 0 && st) this.shot('platoAb', 0.24, 0.8, out, t); if (bar % 8 === 7 && i > 11 && S.lead) this.shot('caja', 0.14 + (i - 11) * 0.06, 1, out, t);
         if (S.bass[i] === 'x') this.synth(N(root, -1) * (i % 8 === 6 ? 2 : 1), t, d6 * 1.5, 0.21, 'sawtooth', 420 + (brk ? 0 : 420), 2.2, out);
