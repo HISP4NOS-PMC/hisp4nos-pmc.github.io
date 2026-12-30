@@ -136,11 +136,12 @@
       const lx = v.R[0], lz = v.R[6];
       for (let i = 0; i < 4; i++) {
         const w = v.w[i]; if (!w.on) { this.trk.add(id * 4 + i, 0, 0, 0, 0, 0, 0, null, 0); continue; } if (lod < 0.6 && i < 2) continue;
-        const S = RR.SURF[w.surf], D = this.dust(S.id), slip = Math.min(w.sv, 14), wetA = false;
+        const S = RR.SURF[w.surf], D = this.dust(S.id), slip = Math.min(w.sv, 14), wetA = !!this.lluvia;
         const x = w.gx, y = w.gy + 0.04, z = w.gz, hot = sat((w.slip - 0.8) * 0.9), mv = 0.14;
         // Polvo o humo
         let rate = D.k * (sat((sp - 5) / 26) * 17 + slip * 3.0) * (i > 1 ? 1 : 0.42); let c = D.c, big = 1;
         if (w.surf === 0) { rate = slip > 3.2 && w.slip > 1 ? (slip - 2.6) * 4.2 : 0; big = 0.75; if (wetA) { rate = sat((sp - 6) / 24) * 15 * (i > 1 ? 1 : 0.3); c = WATER; big = 0.85; } }
+        else if (wetA) { rate = sat((sp - 6) / 24) * 11 * (i > 1 ? 1 : 0.3); c = WATER; big = 0.8; }      // con lluvia no hay polvo: las ruedas levantan agua
         A[i] += rate * dt * K;
         while (A[i] >= 1) { A[i]--; const q = rnd(0.7, 1.3); P.add(x + rnd(-0.2, 0.2), y + 0.12, z + rnd(-0.2, 0.2), v.vx * mv + rnd(-0.9, 0.9), rnd(0.35, 1.5), v.vz * mv + rnd(-0.9, 0.9), rnd(1.0, 2.5) * (big > 0.9 ? 1 : 0.6), 0.36 * q, (1.9 + sp * 0.065) * q * big, (wetA ? 0.20 : 0.42) * (0.7 + 0.4 * sat(sp / 25)), c, 0, -0.25, 0.9); }
         // Piedras, barro y nieve

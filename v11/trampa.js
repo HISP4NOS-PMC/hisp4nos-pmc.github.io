@@ -9,7 +9,7 @@
      pasa a la oscuridad; LUZ, el final del túnel. Y desde la meta hacia atrás: por dónde sale el coche, dónde se para y dónde aparece el dragón. */
   const PISA = 38, BOCA = 53.5, NEGRO = 56, SALE = 75, PARA = 26, DRAGON = 8;
   /* Ante el dragón, en segundos desde que asoma: cuándo acaba de rugir y cuánto habla antes de coger aire. */
-  const RUGE = 2.2, HABLA = 2.8, FRASE = ['¡Me ha enviado', 'el director Adam Supremo!'];
+  const RUGE = 2.2, HABLA = 2.8, FRASE = ['¡En mi cueva', 'no hay atajos!'];
   const PLAN = [{ R: 60, a: 45, s: 1, seco: 1 }, { L: 27 }, { R: 105, a: 36, s: -1 }, { L: 18 }, { R: 92, a: 46, s: 1 }, { L: 26 }, { R: 110, a: 30, s: -1 }, { L: 92 }];
   const COTAS = [[NEGRO, 0], [72, -1.6], [128, -8.6], [176, -11], [188, -10.1], [200, -11.6], [258, -14], [308, -12.4], [343, -6.5], [428, 9]];
 

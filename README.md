@@ -10,4 +10,17 @@ Las marcas publicadas están en `js/marcas.js`. Para cambiarlas, abre en el jueg
 
 Cada código lleva grabada la carrera. El juego la repite para comprobar el tiempo, avisa de señales raras y permite ver la repetición. Las marcas sin repetición no cuentan: salen al final y sin puesto.
 
-El código del juego está en la carpeta `v9`.
+## Retos del día
+
+Del 31 de diciembre al 3 de enero hay un reto distinto cada día, de 0:00 a 23:59 (hora peninsular española), con su propia clasificación. Se abren y se cierran solos por fecha:
+
+| Día | Reto | Condición |
+| --- | --- | --- |
+| 31 de diciembre | Nochevieja | De noche, con faros y fuegos artificiales |
+| 1 de enero | Diluvio | Con lluvia y mucho menos agarre |
+| 2 de enero | A ciegas | Con niebla cerrada |
+| 3 de enero | La bestia | Todos con el Vendaval X sin limitar |
+
+Para probar uno antes de su día, sin que cuente, añade `?reto=1` a la dirección (del 1 al 4). Las marcas se envían y se publican igual que las del evento: el mismo archivo guarda todas.
+
+El código del juego está en la carpeta `v11`.

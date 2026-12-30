@@ -48,6 +48,8 @@
       const w = this.world = new RR.World(this.R, T, this.q); let i = 0; for (const msg of w.build()) await tick(Math.min(1, ++i / 15), msg);
       this.scene.add(w.root); this.scene.fog = w.fog; this.fx = new RR.Effects(w.root, T, this.q); this.fx.light(w.sun, w.hemi, w.fog); w.fx = this.fx; this.shadowBlob(); this.mode = 'menu';
     }
+    /** Cambia la luz del mundo ya cargado y con ella los reflejos de los coches. Devuelve si ha cambiado. */
+    luz(id) { const w = this.world; if (!w || !w.ponLuz(id)) return false; RR.luz = id; this.fx.light(w.sun, w.hemi, w.fog); this.fx.lluvia = !!w.L.rain; for (const m of [this.menuCar, ...this.cars]) if (m) m.setEnv(w.env); return true; }
     dropMenuCar() { if (this.menuCar) { this.menuCar.dispose(); this.menuCar = null; this.menuKey = ''; } }
     /** Coche de los menús, aparcado ante el pórtico de salida y mirando a la cámara. dir: sentido de entrada. */
     show(id, paint, num, dir) {
@@ -111,13 +113,13 @@
       const P = race.pose(me); this.camera(dt); const cp = this.cam.position, M = MM, X = VX, Y = VY, Z = VZ; let bi = 0; if (!paused) fx.update(dt);
       for (const c of race.cars) {
         const m = c.mesh, q = race.pose(c), d = Math.hypot(q.x - cp.x, q.z - cp.z); m.root.visible = !(c.me && (tf > 4 || CAMS[this.camMode].hood && race.state !== 'meta' && tf < 2)) && !(tf === 1 && !c.me) && d < 620; m.sync(c.v, q); if (!m.root.visible && !c.me) continue;
-        const br = c.v.input.brk > 0.1 && !c.v.rev && !c.v.hold; m.setLights(0.22, br ? 2.4 : 0.22, c.v.rev ? 2 : 0.05, 0.12);
+        const br = c.v.input.brk > 0.1 && !c.v.rev && !c.v.hold, f = w.L.faros || 0; m.setLights(0.22 + 2.4 * f, br ? 2.4 + f : 0.22 + 0.7 * f, c.v.rev ? 2 : 0.05, 0.12 + 2 * f);
         if (!paused) { const S = RR.SURF[c.v.w[3].surf].id, r = { barro: 0.030, tierra: 0.0035, grava: 0.003, hierba: 0.006 }[S] || 0; m.uni.dirt.value = clamp(m.uni.dirt.value + r * dt * sat(c.v.speed / 18), 0, 0.42); if (d < 150) { fx.car(c, dt, c.me ? 1 : d < 60 ? 0.5 : 0.25, c.id); if (c.me && w.def.zonas[race.T.zona[c.v.hint]].id === 'hayedo' && c.v.speed > 12 && Math.random() < dt * 9) fx.leaves(q.x, q.y, q.z, c.v.vx, c.v.vz, LEAF); } }
         // Sombra de contacto
         if (d < 130 && bi < 8 && !(c.me && tf > 4)) { const g = race.T.ground(q.x, q.z, c.v.hint, G0), hh = clamp(1 - (q.y - c.v.p.cg - g.h) / 2.4, 0, 1); if (hh > 0.02) { Y.set(g.nx, g.ny, g.nz); Z.set(c.v.R[2], 0, c.v.R[8]); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); M.makeBasis(X.multiplyScalar(m.car.W * 1.42 * (0.7 + 0.3 * hh)), Y, Z.multiplyScalar(m.car.L * 1.24 * (0.7 + 0.3 * hh))); M.setPosition(q.x, g.h + 0.045, q.z); this.blob.setMatrixAt(bi++, M); } }
       }
       this.blob.count = bi; this.blob.instanceMatrix.needsUpdate = true;
-      if (this.ghosts.length) this.moveGhosts(race, P); if (w.esc) w.esc.update(paused ? 0 : dt, race, this);
+      if (this.ghosts.length) this.moveGhosts(race, P); if (w.esc) w.esc.update(paused ? 0 : dt, race, this); w.clima.update(paused ? 0 : dt, this.cam, race);
       this.focus.set(P.x, P.y, P.z); w.update(paused ? 0 : dt, this.cam, this.focus); fx.flush();
       if (this.post) { const u = this.post.u, k = this.effects ? smooth(20, 58, v.speed) : 0; u.blur.value = damp(u.blur.value, this.fin ? 0 : k * 0.085 + (v.launch > 0 ? 0.03 : 0), 6, dt || 0.016); this.flash = Math.max(0, this.flash - dt * 2.2); u.flash.value = this.flash * 0.22; }
       this.R.toneMappingExposure = w.exp; this.draw();

@@ -4,7 +4,7 @@
   const RR = window.RR, U = RR.U, $ = s => document.querySelector(s), frame = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(() => setTimeout(f, 0)); setTimeout(f, 60); });
 
   class Game {
-    constructor() { this.app = $('#app'); this.career = new RR.Career(); this.career.load(); this.tabla = new RR.Tabla(); this.state = 'arranque'; this.last = 0; this.lvl = 0; this.fk = 0; this.touch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches); }
+    constructor() { this.app = $('#app'); this.career = new RR.Career(); this.career.load(); this.tablas = RR.tablas(); this.tabla = this.tablas[0]; this.dia = 0; this.ghs = {}; this.leidas = Date.now(); this.prueba = +(/[?&]reto=(\d)/.exec(location.search) || [])[1] || 0; this.state = 'arranque'; this.last = 0; this.lvl = 0; this.fk = 0; this.touch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches); }
     async boot(prog) {
       this.view = new RR.View($('#lienzo')); this.input = new RR.Input(this.app); this.hud = new RR.Hud(); this.ui = new RR.UI(this); this.editor = new RR.Editor(this); this.carga = $('#carga'); this.prog = prog;
       for (const [k, i] of [['reinicia', 'reinicia'], ['camara', 'camara'], ['pausa', 'pausa']]) $(`#h-boton [data-h=${k}]`).innerHTML = RR.icon(i); $('#h-der').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { b.blur(); this.input.fire(b.dataset.h); } });
@@ -15,13 +15,35 @@
       addEventListener('keydown', e => { if (e.code === 'Space' && this.state === 'repeticion' && this.ui.capa.hidden) { e.preventDefault(); this.para(); } if (e.code === 'Enter' && this.state === 'resultado' && this.ui.capa.hidden && document.activeElement === document.body) { e.preventDefault(); this.restart(); } });
       const wake = () => RR.audio.init(); for (const e of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(e, wake, { passive: true });
       addEventListener('touchstart', () => { if (!this.touch) { this.touch = true; this.applySettings(); this.ui.again(); } }, { passive: true, once: true }); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('fullscreenchange', () => setTimeout(() => this.resize(), 120));
-      document.addEventListener('visibilitychange', () => { const h = document.hidden; RR.audio.setHidden(h); if (h && this.state === 'carrera') this.pause(); if (h && this.state === 'repeticion' && !this.rep.p) this.para(); if (!h) this.last = 0; }); this.view.onLost = () => { if (this.state === 'carrera') this.pause(); }; this.view.onRestored = () => this.rebuild();
-      prog(0.52, 'Trazando el tramo'); await frame(); this.T = RR.buildTrack(RR.TRAMO); this.T.trampa = RR.buildTrampa(this.T); this.resize(); this.applySettings(); this.sb = new RR.Sombras(this.T, (o, r) => { if (!RR.Ruta.bien(o, r)) this.tabla.anula(o); this.ui.revisada(o); }); this.som = new Map(); await this.world(0.55, 0.96); this.state = 'menu'; this.view.look('jugar'); this.showCar(); this.view.cur = this.view.shot.slice(); this.ui.show('jugar'); this.view.menuFrame(0.016); this.view.warm(); prog(1); await frame(); this.carga.classList.add('fuera'); this.prepara(); this.tabla.subs.push(() => { this.prepara(); if (this.state === 'menu' && ['jugar', 'evento'].includes(this.ui.name) && !(document.activeElement && document.activeElement.id === 'o-txt')) this.ui.again(); });
+      document.addEventListener('visibilitychange', () => { const h = document.hidden; RR.audio.setHidden(h); if (!h && this.state === 'menu') this.refresca(60000); if (h && this.state === 'carrera') this.pause(); if (h && this.state === 'repeticion' && !this.rep.p) this.para(); if (!h) this.last = 0; }); this.view.onLost = () => { if (this.state === 'carrera') this.pause(); }; this.view.onRestored = () => this.rebuild();
+      prog(0.52, 'Trazando el tramo'); await frame(); this.T = RR.buildTrack(RR.TRAMO); this.T.trampa = RR.buildTrampa(this.T); this.resize(); this.applySettings(); this.sb = new RR.Sombras(this.T, (o, r) => { if (!RR.Ruta.bien(o, r)) this.tab(o.dia).anula(o); this.ui.revisada(o); }); this.som = new Map(); await this.world(0.55, 0.96); this.state = 'menu'; this.view.look('jugar'); this.showCar(); this.view.cur = this.view.shot.slice(); this.ui.show('jugar'); this.view.menuFrame(0.016); this.view.warm(); prog(1); await frame(); this.carga.classList.add('fuera'); this.prepara(); for (const d in this.tablas) this.tablas[d].subs.push(() => { this.prepara(); if (this.state === 'menu' && ['jugar', 'evento'].includes(this.ui.name) && !(document.activeElement && document.activeElement.id === 'o-txt')) this.ui.again(); });
+      setInterval(() => { if (this.state === 'menu' && !document.hidden) this.refresca(240000); }, 30000); setTimeout(() => this.pasados(), 900);
       if (this.sinGPU && !this.career.s.seen.gpu) { this.career.s.seen.gpu = 1; this.career.save(); this.ui.dialog('<h2>Puede ir lento</h2><p>Tu navegador no está usando la tarjeta gráfica. Busca «aceleración» en los ajustes del navegador, activa la aceleración por hardware o de gráficos y reinícialo.</p><p class="gris">Mientras tanto, el juego usa la calidad baja.</p><button type="button" class="bt oro" data-a="cerrar"><span>Entendido</span></button>'); }
       this.cloud(); requestAnimationFrame(t => this.loop(t));
     }
+    /** Tabla del evento (0) o de un reto. */
+    tab(d) { return this.tablas[d || 0]; }
+    /** Reto que toca enseñar: el de hoy o, si aún no hay, el próximo. on: se puede correr · prueba: abierto antes de su día con ?reto=n, sin dejar marca. */
+    actual() { const h = Ev.retoHoy(), p = this.prueba && RR.RETO[this.prueba]; if (p && p !== h && Ev.estadoReto(p) === 'antes') return { R: p, on: true, prueba: true }; if (h) return { R: h, on: true }; const x = Ev.retoProximo(); return x ? { R: x, on: false } : null; }
+    abierto(d) { const q = d && this.actual(); return !d || !!(q && q.on && q.R.n === d); }
+    /** Vuelve a leer las marcas publicadas sin recargar la página, si hace más de ms que se leyeron. */
+    refresca(ms) {
+      const t = Date.now(); if (this.leyendo || t - this.leidas < ms) return; this.leyendo = true; const s = document.createElement('script'), fin = ok => { s.remove(); this.leyendo = false; if (!ok) return; this.leidas = Date.now(); let c = false; for (const d in this.tablas) c = this.tablas[d].relee() || c; if (c) this.pasados(); };
+      s.src = 'js/marcas.js?t=' + Math.floor(t / 1000); s.onload = () => fin(true); s.onerror = () => { this.leidas = t; fin(false); }; document.body.append(s);
+    }
+    /** ¿Te ha adelantado alguien desde la última vez que miraste? Avisa en el menú, con el botón para ir a por él. */
+    pasados() {
+      if (this.state !== 'menu' || this.ui.name !== 'jugar' || !this.ui.capa.hidden || this.busy) return; const C = this.career, S = C.s.seen.tabla || (C.s.seen.tabla = {}), q = this.actual(), k = Ev.clave(C.s.name); let aviso = null, c = false;
+      for (const d of [0, q && q.on && !q.prueba ? q.R.n : 0]) {
+        const m = C.marcaDe(d); if (aviso || !m || !this.ui.cuenta(d) || (d ? !this.abierto(d) : Ev.estado() === 'cerrado')) continue;
+        const A = this.tab(d).validas.filter(o => o.key !== k && o.time < m.time), a = S['t' + d], L = A.map(o => o.key).join(); if (a && a.k === L && a.m === m.time) continue;
+        const V = a ? a.k.split(',') : A.filter(o => !(o.at > m.at)).map(o => o.key), N = A.filter(o => !V.includes(o.key));      // la primera vez, solo quien corrió después que tú
+        if (N.length) aviso = { d, N, m, primero: N.length === A.length }; S['t' + d] = { k: L, m: m.time }; c = true;
+      }
+      if (c) C.save(); if (aviso) this.ui.d_pasado(aviso);
+    }
     /** Cuenta y base de datos de la página, si las hay: clasificación compartida y copia de la partida. */
-    async cloud() { try { if (!window.claude || !window.claude.use) return; const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]), org = user ? await user.canEdit().catch(() => false) || await user.isOwner().catch(() => false) : false; this.tabla.conecta(db, org || this.tabla.puede); if (this.state === 'menu') this.ui.again(); if (db && user) await this.career.connect(db, await user.id(), () => { if (this.state === 'menu') { this.applySettings(); this.showCar(); this.ui.again(); } }); } catch (e) { } }
+    async cloud() { try { if (!window.claude || !window.claude.use) return; const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]), org = user ? await user.canEdit().catch(() => false) || await user.isOwner().catch(() => false) : false; this.tabla.conecta(db, org || this.tabla.puede); if (org) for (const d in this.tablas) this.tablas[d].puede = true; if (this.state === 'menu') this.ui.again(); if (db && user) await this.career.connect(db, await user.id(), () => { if (this.state === 'menu') { this.applySettings(); this.showCar(); this.ui.again(); } }); } catch (e) { } }
     async world(a, b) { this.view.setQuality(this.quality()); await this.view.loadWorld(this.T, async (k, m) => { this.prog(U.lerp(a, b, k), m); await frame(); }); }
     async rebuild() { if (this.busy) return; this.busy = true; this.prog(0.05, 'Cambiando la calidad'); this.carga.classList.remove('fuera'); await frame(); this.ui.close(); await this.world(0.05, 0.98); this.race = null; this.cierraRep(); RR.audio.stopRace(true); $('#hud').hidden = true; this.input.on = false; this.state = 'menu'; this.showCar(); const n = this.ui.name; this.ui.show(['jugar', 'evento', 'garaje', 'mejoras', 'ajustes'].includes(n) ? n : 'jugar'); this.view.enterMenu(true); this.view.menuFrame(0.016); this.carga.classList.add('fuera'); this.busy = false; this.last = 0; }
 
@@ -44,19 +66,24 @@
     }
 
     /* ---------- Carreras ---------- */
-    /** mode: 'evento' (contra el crono, coches igualados) o 'carrera' (cinco rivales, tu coche con sus mejoras). */
-    async start(mode) {
-      if (this.busy) return; this.busy = true; const C = this.career, s = C.s, set = s.set, id = s.car, T = this.T; this.mode = mode; RR.audio.stopRace(true); this.input.on = false; this.ui.show(''); this.ui.close();
+    /** Pone la luz de un reto o la de siempre. Tarda un poco, así que lo tapa con la pantalla de carga. */
+    async luz(id, t) { if (this.view.world.L === RR.LIGHTS[id]) return; this.prog(0.3, t); this.carga.classList.remove('fuera'); await frame(); await frame(); this.view.luz(id); this.prog(0.7); await frame(); }
+    /** mode: 'evento' (contra el crono, coches igualados) o 'carrera' (cinco rivales, tu coche con sus mejoras). dia: número de reto, o 0 para el evento. */
+    async start(mode, dia) {
+      if (this.busy) return; const d = this.dia = mode === 'evento' ? +dia || 0 : 0, reto = d ? RR.RETO[d] : null; if (!this.abierto(d)) { if (this.state !== 'menu') this.toMenu(); this.ui.toast(Ev.estadoReto(reto) === 'antes' ? `Este reto se abre el ${reto.fecha}` : 'Este reto ya ha terminado', 3200); this.ui.again(); return; }
+      this.busy = true; const C = this.career, s = C.s, set = s.set, id = reto && reto.coche || s.car, T = this.T, prueba = !!(d && this.actual().prueba); this.mode = mode; RR.audio.stopRace(true); this.input.on = false; this.ui.show(''); this.ui.close();
       try {
-        const ev = mode === 'evento', seed = (Math.random() * 1e9) | 0; if (!ev && !(this.view.race && this.view.race.o.rivals)) { this.prog(0.1, 'Llegan los rivales'); this.carga.classList.remove('fuera'); await frame(); }
-        const k = Ev.clave(s.name), board = ev ? this.tabla.validas.filter(o => o.key !== k).map(o => ({ name: o.name, car: o.car, time: o.time, sp: o.gates })) : null, rivals = ev ? null : this.view.race && this.view.race.o.rivals && this.view.race.o.diff === s.diff && this.view.race.me.carId === id ? this.view.race.o.rivals : RR.makeRivals(id, C.up(id), s.diff, seed, 5);
-        const race = new RR.Race({ track: T, mode, car: id, spec: ev ? RR.specEvento(id) : null, up: ev ? {} : C.up(id), paint: s.cars[id].paint, name: s.name || 'Tú', diff: s.diff, rivals, seed, board, graba: ev ? new RR.Ruta.Cinta() : null, opt: ev ? RR.OPT_EVENTO : { ...RR.OPT_EVENTO, damage: 1 }, best: ev ? C.marca : null, trampa: T.trampa }); this.reloj = null; this.input.falsas = 0;
+        const ev = mode === 'evento', seed = (Math.random() * 1e9) | 0; await this.luz(reto ? reto.luz : 'evento', reto ? reto.carga : 'Vuelve el sol…'); if (!ev && !(this.view.race && this.view.race.o.rivals)) { this.prog(0.1, 'Llegan los rivales'); this.carga.classList.remove('fuera'); await frame(); }
+        const k = Ev.clave(s.name), riv = ev ? this.rival() : null, board = ev ? this.tab(d).validas.filter(o => o.key !== k).map(o => ({ name: o.name, car: o.car, time: o.time, sp: o.gates })) : null, rivals = ev ? null : this.view.race && this.view.race.o.rivals && this.view.race.o.diff === s.diff && this.view.race.me.carId === id ? this.view.race.o.rivals : RR.makeRivals(id, C.up(id), s.diff, seed, 5);
+        const race = new RR.Race({ track: T, mode, car: id, spec: d ? RR.specReto(d, id) : ev ? RR.specEvento(id) : null, up: ev ? {} : C.up(id), paint: (s.cars[id] || s.cars[s.car]).paint, name: s.name || 'Tú', diff: s.diff, rivals, seed, board, graba: ev ? new RR.Ruta.Cinta() : null, opt: ev ? RR.OPT_EVENTO : { ...RR.OPT_EVENTO, damage: 1 }, best: riv ? riv.ref : ev && !prueba ? C.marcaDe(d) : null, trampa: T.trampa }); race.dia = d; race.prueba = prueba; if (riv) race.contra = riv.o.name; this.reloj = null; this.input.falsas = 0;
         race.cars.forEach((c, i) => { c.num = c.me ? s.num : (s.num + 11 + i * 17) % 98 + 1; }); if (RR.audio.ok) for (const q of new Set(race.cars.map(c => c.v.p.car.snd))) RR.audio.engine(q);
-        await this.view.startRace(race, ev ? this.sombras() : [], ev ? null : async q => { this.prog(0.1 + q * 0.85); await frame(); }); this.race = race; this.shown = false; this.fk = 0; this.input.clear(); this.state = 'carrera'; this.app.classList.remove('rep', 'jefe'); this.shift(); $('#hud').hidden = false; this.hud.start(race, set, this.touch); this.hud.update(0.05); this.view.raceFrame(0.016, false); this.input.on = true; RR.audio.startRace(race); RR.audio.play('tierra'); this.carga.classList.add('fuera'); this.last = 0; this.busy = false;
-        if (ev && !s.seen.mandos) { s.seen.mandos = 1; C.save(); this.hud.say('Cruza todas las puertas numeradas, en orden', '', 4200); }
+        await this.view.startRace(race, ev ? this.sombras() : [], ev ? null : async q => { this.prog(0.1 + q * 0.85); await frame(); }); this.race = race; this.shown = false; this.fk = 0; this.input.clear(); this.state = 'carrera'; this.app.classList.remove('rep', 'jefe'); this.shift(); $('#hud').hidden = false; this.hud.start(race, set, this.touch); this.hud.update(0.05); this.view.raceFrame(0.016, false); this.input.on = true; RR.audio.startRace(race); RR.audio.play(reto ? reto.musica : 'tierra'); this.carga.classList.add('fuera'); this.last = 0; this.busy = false;
+        if (riv && this.contra !== riv.o.code) { this.contra = riv.o.code; this.hud.say(`A por ${riv.o.name}: ${U.time(riv.o.time)}`, '', 3000); } else if (d && this.presentado !== d) { this.presentado = d; this.hud.say(prueba ? 'De prueba: aún no cuenta' : reto.lema, '', 3400); } if (ev && !s.seen.mandos) { s.seen.mandos = 1; C.save(); this.hud.say('Cruza todas las puertas numeradas, en orden', '', 4200); }
       } catch (e) { console.error(e); this.busy = false; this.carga.classList.add('fuera'); this.toMenu(); this.ui.toast('No se ha podido empezar la carrera. Prueba con la calidad baja en Ajustes.', 4200); }
     }
-    restart() { return this.start(this.mode); }
+    restart() { return this.start(this.mode, this.dia); }
+    /** Rival elegido para esta carrera, con sus tiempos cada 25 metros para comparar sobre la marcha. */
+    rival() { const o = this.riv; if (!o || o.falla || (o.dia || 0) !== this.dia || o.con !== 'si') return null; const r = this.sb.ya(o); return r && r.acaba ? { o, ref: { time: o.time, splits: r.splits, gates: r.gates } } : null; }
 
     /* ---------- Sombras y repeticiones ---------- */
     /** Dos relojes: el del navegador y el del sonido, que no se deja engañar por programas que frenan el juego. */
@@ -64,36 +91,36 @@
     /** Ficha de la carrera al cruzar la meta: tiempo real, pausas, fotogramas y pulsaciones que no eran de una persona. */
     apunta(r) { const q = this.reloj, s = this.career.s; if (!q) return {}; const L = this.horas().map((x, i) => (x == null || q.t0[i] == null ? NaN : x - q.t0[i] - q.off[i])), real = Math.max(L[0], L[1] || 0); return { pintura: r.me.paint, dorsal: r.me.num, fps: Math.min(63, q.f / Math.max(1, L[0])), reloj: real * 10, pausas: q.n, parado: q.parado, falsas: this.input.falsas, intento: s.stats.runs + 1, tactil: this.touch ? 1 : 0 }; }
     /** Recorrido listo para guardar, y la última carrera a mano para verla repetida. */
-    cintaDe(r) { this.ultima = null; if (!r.graba) return ''; const s = RR.Ruta.guarda(r.graba, this.ficha || {}); if (s) this.ultima = { name: r.me.name, key: Ev.clave(r.me.name) || 'yo', car: r.me.carId, time: Math.round(r.me.time * 1000) / 1000, gates: r.gateT || [], res: Math.round(r.pen / RR.PENALTY), con: 'si', ruta: RR.Ruta.abre(s), code: 'ultima' }; return s; }
+    cintaDe(r) { this.ultima = null; if (!r.graba) return ''; const s = RR.Ruta.guarda(r.graba, this.ficha || {}); if (s) this.ultima = { name: r.me.name, key: Ev.clave(r.me.name) || 'yo', car: r.me.carId, time: Math.round(r.me.time * 1000) / 1000, gates: r.gateT || [], res: Math.round(r.pen / RR.PENALTY), con: 'si', ruta: RR.Ruta.abre(s), code: 'ultima', dia: r.dia || 0 }; return s; }
     /** Quién corre contigo: la gente más cercana a tu tiempo, con el primero siempre dentro. */
-    quienes() {
-      const C = this.career, m = C.marca, k = Ev.clave(C.s.name), n0 = +C.s.set.sombras || 0, n = n0 <= 1 ? 0 : this.view.q.id === 'baja' ? Math.min(4, n0) : n0, L = this.tabla.validas.filter(o => o.key !== k); if (L.length <= n || !n) return L.slice(0, n);
+    quienes(d) {
+      const C = this.career, m = C.marcaDe(d), k = Ev.clave(C.s.name), n0 = +C.s.set.sombras || 0, n = n0 <= 1 ? 0 : this.view.q.id === 'baja' ? Math.min(4, n0) : n0, L = this.tab(d).validas.filter(o => o.key !== k); if (L.length <= n || !n) return L.slice(0, n);
       const i = m ? L.findIndex(o => o.time >= m.time) : 0, a = U.clamp((i < 0 ? L.length : i) - Math.ceil(n * 0.7), 0, L.length - n), R = L.slice(a, a + n); if (a > 0) R[0] = L[0]; return R;
     }
     /** Encarga repetir, por este orden: las sombras de la próxima carrera, tu marca y el resto de la tabla. */
-    prepara() { const o = this.ui.mia(); this.sb.pide(this.quienes()); if (o) this.sb.pide([o]); this.sb.pide(this.tabla.validas); }
+    prepara() { const q = this.actual(), D = q && q.on ? [0, q.R.n] : [0]; for (const d of D) { const o = this.ui.mia(d); this.sb.pide(this.quienes(d)); if (o) this.sb.pide([o]); } for (const d in this.tablas) this.sb.pide(this.tablas[d].validas); }
     /** Trabajo de fondo: prepara sombras y comprobaciones ms milisegundos por fotograma. */
     repasa(ms) { if (!this.sb.libre) this.sb.paso(ms); }
     sombras() {
-      const C = this.career, L = [], n = +C.s.set.sombras || 0, yo = this.ui.mia(); if (n && !this.gh) this.gh = C.loadGhost(E.id); if (n && yo && !(this.gh && Math.abs(this.gh.time - yo.time) < 0.0006)) { this.sb.ya(yo); this.gh = this.sb.sombra(yo); } const g = n ? this.gh : null, Q = this.quienes(), R = this.reto; if (R && !R.falla && !Q.some(o => o.code === R.code) && !(g && g.time === R.time)) Q.unshift(R); if (g) L.push({ ...g, yo: true, name: 'Tu mejor', id: 'yo|' + g.time });
+      const C = this.career, d = this.dia, H = this.ghs, L = [], n = +C.s.set.sombras || 0, yo = this.ui.mia(d); if (n && !d && !H[0]) H[0] = C.loadGhost(E.id); if (n && yo && !(H[d] && Math.abs(H[d].time - yo.time) < 0.0006)) { this.sb.ya(yo); H[d] = this.sb.sombra(yo); } const g = n ? H[d] : null, Q = this.quienes(d), R = this.riv; if (R && !R.falla && (R.dia || 0) === d && !Q.some(o => o.code === R.code) && !(g && g.time === R.time)) Q.unshift(R); if (g) L.push({ ...g, yo: true, name: 'Tu mejor', id: 'yo|' + g.time });
       const lim = performance.now() + 220; for (const o of Q) { if (o.con === 'si' && !this.sb.res(o) && performance.now() < lim) this.sb.ya(o); const id = o.code + (this.sb.res(o) ? '' : '?'); let q = this.som.get(id); if (!q) { q = this.sb.sombra(o); q.id = id; this.som.set(id, q); } L.push(q); } return L;
     }
     /** Pone la repetición de una marca con recorrido. */
     async repite(o) {
-      if (this.busy || !o || !o.ruta) return; this.busy = true; RR.audio.init(); RR.audio.stopRace(true); this.input.on = false; this.ui.show(''); this.ui.close();
+      if (this.busy || !o || !o.ruta) return; this.busy = true; const reto = o.dia ? RR.RETO[o.dia] : null; RR.audio.init(); RR.audio.stopRace(true); this.input.on = false; this.ui.show(''); this.ui.close();
       try {
-        const v = this.rep ? this.view.camMode : RR.CAMARAS, vel = this.rep ? this.rep.v : 1, race = RR.Ruta.carrera(this.T, o, 1.3), q = race.cars[0]; q.num = o.ruta.dorsal || 7; race.rep = o; if (RR.audio.ok) RR.audio.engine(q.v.p.car.snd);
-        this.view.camMode = v; await this.view.startRace(race, []); this.race = race; this.rep = { o, v: vel, p: false, fin: false }; this.shown = false; this.input.clear(); this.state = 'repeticion'; this.app.classList.add('rep'); this.shift(); $('#hud').hidden = false; this.hud.start(race, this.career.s.set, this.touch); this.hud.update(0.05); this.view.raceFrame(0.016, false); RR.audio.startRace(race); RR.audio.play('tierra'); this.ui.barraRep(); this.last = 0; this.busy = false;
-      } catch (e) { console.error(e); this.busy = false; this.toMenu(); this.ui.toast('No se ha podido abrir la repetición'); }
+        await this.luz(reto ? reto.luz : 'evento', reto ? reto.carga : 'Vuelve el sol…'); const v = this.rep ? this.view.camMode : RR.CAMARAS, vel = this.rep ? this.rep.v : 1, race = RR.Ruta.carrera(this.T, o, 1.3), q = race.cars[0]; q.num = o.ruta.dorsal || 7; race.rep = o; if (RR.audio.ok) RR.audio.engine(q.v.p.car.snd);
+        this.view.camMode = v; await this.view.startRace(race, []); this.race = race; this.rep = { o, v: vel, p: false, fin: false }; this.shown = false; this.input.clear(); this.state = 'repeticion'; this.app.classList.add('rep'); this.shift(); $('#hud').hidden = false; this.hud.start(race, this.career.s.set, this.touch); this.hud.update(0.05); this.view.raceFrame(0.016, false); RR.audio.startRace(race); RR.audio.play(reto ? reto.musica : 'tierra'); this.carga.classList.add('fuera'); this.ui.barraRep(); this.last = 0; this.busy = false;
+      } catch (e) { console.error(e); this.busy = false; this.carga.classList.add('fuera'); this.toMenu(); this.ui.toast('No se ha podido abrir la repetición'); }
     }
     cierraRep() { if (!this.rep) return; this.rep = null; this.app.classList.remove('rep'); this.view.camMode = Math.min(this.career.s.set.cam, RR.CAMARAS - 1); }
     para() { const R = this.rep; if (!R || R.fin) return; R.p = !R.p; this.last = 0; RR.audio.pauseRace(R.p); this.ui.barraRep(); }
     velocidad() { const R = this.rep; R.v = { 1: 2, 2: 4, 4: 0.5, 0.5: 1 }[R.v]; this.ui.barraRep(); }
     /** Sale al menú por la pestaña indicada. */
-    sal(tab) { if (this.busy) return; this.ui.close(); this.toMenu(); if (tab) this.ui.show(tab); }
+    sal(tab) { if (this.busy) return; const d = this.rep && this.rep.o.dia; this.ui.close(); this.toMenu(); if (tab) this.ui.show(tab, d ? { d } : undefined); }
     pause() { if (this.state !== 'carrera' || this.race.state === 'meta' || (this.race.tr && this.race.tr.f > 4)) return; this.state = 'pausa'; if (this.reloj) this.reloj.p = this.horas(); this.input.on = false; this.input.clear(); RR.audio.pauseRace(true); this.ui.pause(); }
     resume() { if (this.state !== 'pausa') return; const q = this.reloj; if (q && q.p) { const h = this.horas(), d = h.map((x, i) => (x == null || q.p[i] == null ? NaN : x - q.p[i])); q.off = q.off.map((x, i) => x + d[i]); q.n++; q.parado += d[0]; q.p = null; } this.ui.close(); this.state = 'carrera'; this.input.on = true; this.last = 0; RR.audio.pauseRace(false); }
-    toMenu() { if (this.busy) return; RR.audio.stopRace(true); this.input.on = false; $('#hud').hidden = true; this.cierraRep(); this.race = null; this.state = 'menu'; this.view.enterMenu(true); this.view.look('menu'); this.view.cur = this.view.shot.slice(); this.showCar(); this.ui.gi = null; this.ui.show('jugar'); this.last = 0; if (this.view.q.id !== this.quality()) this.rebuild(); }
+    toMenu() { if (this.busy) return; RR.audio.stopRace(true); this.input.on = false; $('#hud').hidden = true; this.cierraRep(); this.race = null; this.state = 'menu'; this.view.enterMenu(true); this.view.luz('evento'); this.view.look('menu'); this.view.cur = this.view.shot.slice(); this.showCar(); this.ui.gi = null; this.ui.show('jugar'); this.last = 0; if (this.view.q.id !== this.quality()) this.rebuild(); else { this.refresca(120000); setTimeout(() => this.pasados(), 500); } }
 
     events() {
       const r = this.race, H = this.hud, A = RR.audio;
@@ -117,9 +144,9 @@
     /** Cierra la prueba: créditos, récord y pantalla de resultado. */
     finish() {
       const r = this.race, C = this.career, me = r.me, t = Math.round(me.time * 1000) / 1000; this.shown = true;
-      const out = C.finish({ mode: this.mode, diff: C.s.diff, pos: me.pos, time: t, style: r.style, km: r.total / 1000, top: r.maxV * 3.6, drift: r.driftBest, air: r.airMax, carId: me.carId, splits: r.splits, gates: r.gateT || [], res: Math.round(r.pen / RR.PENALTY), ruta: this.cintaDe(r) });
-      if (r.free && out.record) { const g = r.ghostData(); if (g) { C.saveGhost(E.id, g, me.carId, t); this.gh = { ...g, car: me.carId, time: t }; } this.prepara(); }
-      this.input.on = false; this.input.clear(); $('#hud').hidden = true; this.state = 'resultado'; this.fk = 0; this.ui.show('resultado', { mode: this.mode, pos: me.pos, time: t, res: r.results(), out, pen: r.pen, ver: !!this.ultima });
+      const d = r.dia || 0, out = C.finish({ mode: this.mode, dia: d, prueba: r.prueba, diff: C.s.diff, pos: me.pos, time: t, style: r.style, km: r.total / 1000, top: r.maxV * 3.6, drift: r.driftBest, air: r.airMax, carId: me.carId, splits: r.splits, gates: r.gateT || [], res: Math.round(r.pen / RR.PENALTY), ruta: this.cintaDe(r) });
+      if (r.free && out.record) { const g = r.ghostData(); if (g) { if (!d) C.saveGhost(E.id, g, me.carId, t); this.ghs[d] = { ...g, car: me.carId, time: t }; } this.prepara(); }
+      this.input.on = false; this.input.clear(); $('#hud').hidden = true; this.state = 'resultado'; this.fk = 0; this.ui.show('resultado', { mode: this.mode, pos: me.pos, time: t, res: r.results(), out, pen: r.pen, ver: !!this.ultima, dia: d, contra: r.contra ? this.riv : null });
     }
 
     /* ---------- Bucle ---------- */

@@ -100,8 +100,8 @@
   /* ---------- Repetir una carrera sin dibujarla ---------- */
   /** El tramo tal cual, pero con sus propias vallas y pacas: así no estorba a la carrera que se ve. */
   const aparte = T => { const L = Object.create(T); L.cols = T.cols.map(q => ({ ...q })); return L; };
-  /** Carrera del evento conducida por la grabación de una marca. */
-  Ruta.carrera = (T, o, espera) => new RR.Race({ track: T, mode: 'evento', car: o.car, spec: RR.specEvento(o.car, o.ruta.v), up: {}, paint: o.ruta.pintura % RR.PAINTS.length, name: o.name, opt: RR.OPT_EVENTO, cinta: o.ruta.cinta, espera });
+  /** Carrera del evento, o de un reto, conducida por la grabación de una marca. */
+  Ruta.carrera = (T, o, espera) => new RR.Race({ track: T, mode: 'evento', car: o.car, spec: o.dia ? RR.specReto(o.dia, o.car) : RR.specEvento(o.car, o.ruta.v), up: {}, paint: o.ruta.pintura % RR.PAINTS.length, name: o.name, opt: RR.OPT_EVENTO, cinta: o.ruta.cinta, espera });
   class Repaso {
     constructor(T, o) { this.o = o; this.race = Ruta.carrera(aparte(T), o, 0); this.f = { fuera: 0, golpes: 0, dif: 0, dn: 0 }; const v = this.race.player, car = this.car = Object.create(v); car.input = { steer: 0, thr: 0, brk: 0, hb: 0 }; this.ia = new RR.Driver(car, this.race.T, 1, { seed: 3, mistakes: 0 }); this.ia.lane = 0; }
     /** Avanza hasta ms milisegundos. Devuelve true al terminar. */
@@ -112,7 +112,7 @@
         if (r.state === 'carrera' && r.n % 3 === 0 && v.vf > 8) { this.ia.update(h * 3, null); F.dif += Math.abs(this.ia.raw - v.input.steer); F.dn++; }
         if (r.state === 'meta' || c.agotada) this.fin = true; if ((++k & 63) === 0 && Date.now() > fin) break;
       }
-      if (this.fin && !this.res) { const m = r.me; this.res = { acaba: r.state === 'meta', time: Math.round(m.time * 1000) / 1000, gates: r.gateT || [], res: Math.round(r.pen / RR.PENALTY), pasos: r.n, max: r.maxV * 3.6, fuera: F.fuera, golpes: F.golpes, ia: F.dn ? F.dif / F.dn : 1, sombra: r.ghostData() }; this.race = this.ia = this.car = null; }
+      if (this.fin && !this.res) { const m = r.me; this.res = { acaba: r.state === 'meta', time: Math.round(m.time * 1000) / 1000, gates: r.gateT || [], res: Math.round(r.pen / RR.PENALTY), pasos: r.n, max: r.maxV * 3.6, fuera: F.fuera, golpes: F.golpes, ia: F.dn ? F.dif / F.dn : 1, sombra: r.ghostData(), splits: r.splits }; this.race = this.ia = this.car = null; }
       return !!this.fin;
     }
   }

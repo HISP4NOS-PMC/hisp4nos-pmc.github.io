@@ -9,6 +9,23 @@
     /* Del primero al último puesto con premio */
     premios: ['45 Robux y rol «Campeón del Rally»', '20 Robux y rol «Subcampeón»', '10 Robux y rol «Podio»', 'Elige el nombre de un coche o una valla del próximo evento', 'Rol «Piloto Hispanos» con color propio durante un mes'] };
 
+  /* ---------- Retos del día ----------
+     Cada uno dura un día, de 0:00 a 23:59 hora peninsular, y tiene su propia tabla. El número n viaja dentro del código
+     de marca: no se reutiliza ni se cambian agarre, frenos o coche de un reto que ya tenga marcas, o dejarían de cuadrar.
+     luz: ambiente (en world.js y clima.js) · agarre y frenos: respecto a lo normal · coche: obligatorio y sin igualar
+     min: por debajo de este tiempo se avisa a la organización */
+  RR.RETOS = [
+    { n: 1, dia: '2026-12-31', fecha: '31 de diciembre', semana: 'jueves', name: 'Nochevieja', icono: 'luna', luz: 'noche', musica: 'noche', agarre: 0.985, frenos: 1, min: 51, lema: 'De noche, con tus faros y los fuegos artificiales', carga: 'Se hace de noche…',
+      reglas: ['Todo el tramo a oscuras: solo ves lo que alumbran tus faros', 'La tierra está fría y agarra un pelín menos', 'Todos los coches van igualados'] },
+    { n: 2, dia: '2027-01-01', fecha: '1 de enero', semana: 'viernes', name: 'Diluvio', icono: 'lluvia', luz: 'lluvia', musica: 'tierra', agarre: 0.78, frenos: 0.86, min: 53, lema: 'Llueve a cántaros y el coche patina', carga: 'Se pone a llover…',
+      reglas: ['La pista mojada agarra un 22 % menos', 'Se tarda más en frenar: levanta antes', 'Todos los coches van igualados'] },
+    { n: 3, dia: '2027-01-02', fecha: '2 de enero', semana: 'sábado', name: 'A ciegas', icono: 'niebla', luz: 'niebla', musica: 'tierra', agarre: 0.99, frenos: 1, min: 51, lema: 'Una niebla que no deja ver la curva', carga: 'Baja la niebla…',
+      reglas: ['No se ve más allá de unos 60 metros', 'Fíate del copiloto y del mapa', 'Todos los coches van igualados'] },
+    { n: 4, dia: '2027-01-03', fecha: '3 de enero', semana: 'domingo', name: 'La bestia', icono: 'llama', luz: 'ocaso', musica: 'tierra', agarre: 1, frenos: 1, coche: 'vendaval', min: 46.5, lema: 'Vendaval X sin limitar: 860 caballos', carga: 'Se despierta la bestia…',
+      reglas: ['Todos corren con el Vendaval X, aunque no lo tengas', 'Va sin igualar: el doble de potencia que en el evento', 'Al atardecer, con el sol bajo'] }
+  ];
+  RR.RETO = {}; for (const r of RR.RETOS) { r.ini = Date.parse(r.dia + 'T00:00:00+01:00'); r.fin = r.ini + 86400000 - 1000; RR.RETO[r.n] = r; }
+
   /* ---------- Terreno común ---------- */
   RR.ENV_PHYS = { bosque: { off: 'hierba', ditch: 0.04, bank: 1.5, blend: 15 } };
 
@@ -133,6 +150,9 @@
   /** En el evento todos corren con la misma mecánica: cambia la carrocería y el sonido, no las prestaciones.
       Hasta el 30 de diciembre el cambio de marcha dependía de la clase; v = 1 lo conserva para repetir aquellas carreras. */
   RR.specEvento = (id, v) => ({ ...RR.CAR.lince, cambio: v === 1 ? 0 : 0.085, id: 'evento', name: RR.CAR[id].name, snd: RR.CAR[id].snd, cls: RR.CAR[id].cls });
+
+  /** Mecánica de un reto: la del evento, o el coche obligatorio tal cual es, con el agarre y los frenos de ese día. */
+  RR.specReto = (n, id) => { const r = RR.RETO[n], b = r.coche ? { ...RR.CAR[r.coche], cambio: 0.085 } : RR.specEvento(id); return { ...b, gripL: b.gripL * r.agarre, gripT: b.gripT * r.agarre, brk: b.brk * r.frenos }; };
 
   RR.PAINTS = [
     { name: 'Hispanos', a: '#17181c', b: '#e4b04a', c: '#c8202a' }, { name: 'Rojo tramo', a: '#d3262a', b: '#f4efe2', c: '#17181c' }, { name: 'Blanco y azul', a: '#f4efe2', b: '#1f57b8', c: '#d3262a' }, { name: 'Azul noche', a: '#1c49a8', b: '#ffc933', c: '#f4efe2' }, { name: 'Amarillo', a: '#f2bb1c', b: '#17181c', c: '#d3262a' },

@@ -75,11 +75,11 @@
     const asph = id === 'asfalto', L = LOOK[id + '_' + zona] || LOOK[id];
     const m = new T3.MeshLambertMaterial({ vertexColors: true });
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, uniT(), { uC0: { value: col(L.c0) }, uC1: { value: col(L.c1) }, uWet: { value: L.wet || 0 }, uSkyTop: GX.uni.uSkyTop, uSkyHor: GX.uni.uSkyHor, uSunDir: GX.uni.uSunDir, uSunCol: GX.uni.uSunCol });
-            s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRock; attribute vec4 aR; varying vec3 vW; varying float vRock; varying vec4 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vRock = aRock; vR = aR;');
+      Object.assign(s.uniforms, uniT(), { uC0: { value: col(L.c0) }, uC1: { value: col(L.c1) }, uWet: { value: L.wet || 0 }, uAgua: GX.uni.uWet, uSkyTop: GX.uni.uSkyTop, uSkyHor: GX.uni.uSkyHor, uSunDir: GX.uni.uSunDir, uSunCol: GX.uni.uSunCol });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRock; attribute vec4 aR; varying vec3 vW; varying float vRock; varying vec4 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vRock = aRock; vR = aR;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         ${DETAIL}
-        varying vec4 vR; uniform vec3 uC0, uC1, uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uWet; float gWet;`)
+        varying vec4 vR; uniform vec3 uC0, uC1, uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uWet, uAgua; float gWet;`)
         .replace('#include <color_fragment>', `
           float d = vR.x, sL = vR.y, w = vR.z, ad = abs(d);
           float nA = texture2D(tN, vW.xz * 0.10).g, nB = texture2D(tN, vW.xz * 0.027 + 0.31).g, nC = texture2D(tN, vec2(d * 0.21, sL * 0.022)).g, nD = texture2D(tN, vec2(d * 0.55, sL * 0.20)).r;
@@ -88,6 +88,7 @@
           rc *= 1.0 - ${asph ? '0.05' : '0.085'} * exp(-pow((ad - 1.05) / 0.62, 2.0)); gWet = 0.0;
           ${asph ? 'float fw = fwidth(d) * 0.75 + 0.008, ln = 1.0 - smoothstep(0.085 - fw, 0.085 + fw, abs(ad - (w - 0.42))); rc = mix(rc, vec3(0.80, 0.77, 0.66), ln * (0.80 + 0.20 * nA)); gWet = uWet * smoothstep(0.44, 0.62, nB) * 0.75;' : ''}
           ${id === 'barro' ? 'float pd = texture2D(tN, vec2(d * 0.115 + 0.2, sL * 0.0105)).g * 0.62 + texture2D(tN, vec2(d * 0.33, sL * 0.037)).g * 0.38; float ch = smoothstep(0.565, 0.595, pd) * smoothstep(0.2, 1.3, w - ad); rc = mix(rc, uC1 * 0.62, ch); gWet = ch * 0.92;' : ''}
+          if (uAgua > 0.0) { float ag = smoothstep(0.50, 0.60, nB * 0.62 + nC * 0.38) * uAgua; rc *= 1.0 - uAgua * (0.30 + 0.16 * ag); gWet = max(gWet, uAgua * 0.16 + ag * 0.70); }      // lluvia
           float pool = smoothstep(0.30, 0.38, vR.w + (nA - 0.5) * 0.22); rc = mix(rc, uC1 * 0.55, pool); gWet = max(gWet, pool * 0.95);
           diffuseColor.rgb = mix(groundDetail(vColor), rc, edge); gWet *= smoothstep(0.75, 1.0, edge);`)
         .replace('#include <opaque_fragment>', `
@@ -265,7 +266,7 @@
       this.road(); this.water(); yield 'Montando barreras';
       this.barriers(); this.porticos(); yield 'Plantando el paisaje';
       for (const _ of this.vegetation()) yield 'Plantando el paisaje';
-      this.landmarks(); this.fuera = this.root.children.filter(o => !o.isLight && o !== this.sun.target); if (this.T.trampa) this.esc = new RR.Escena(this);
+      this.landmarks(); this.fuera = this.root.children.filter(o => !o.isLight && o !== this.sun.target); this.clima = new RR.Clima(this); if (this.T.trampa) this.esc = new RR.Escena(this);
       yield 'Abriendo el tramo';
     }
     lights() {
@@ -273,11 +274,21 @@
       this.sun = new T3.DirectionalLight(col(L.sun), 1); this.hemi = new T3.HemisphereLight(col(L.sky), col(L.gnd), 1);
       if (q.shadow) { this.sun.castShadow = true; this.sun.shadow.mapSize.set(q.shadow, q.shadow); const c = this.sun.shadow.camera, s = this.shR = q.shR || 46; c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 260; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; }
       this.root.add(this.sun, this.sun.target, this.hemi);
-      this.fog = new T3.Fog(col(L.hor), L.fog[0], Math.min(L.fog[1], q.far)); this.fogBase = [L.fog[0], Math.min(L.fog[1], q.far)];
-      this.night = L.night || 0; PR.night.value = this.night;
-      const d = this.sunD = sunDir(L.az, L.el), c = col(L.sun), h = col(L.hor); this.sun.color.copy(c); this.sun.intensity = 1.12 * L.si; this.hemi.intensity = 2.15 * L.hi; this.fog.color.copy(h);
+      this.fog = new T3.Fog(col(L.hor), L.fog[0], Math.min(L.fog[1], q.far)); this.fogBase = [L.fog[0], Math.min(L.fog[1], q.far)]; this.ajusta();
+    }
+    /** Coloca sol, cielo y niebla según la luz actual. */
+    ajusta() {
+      const L = this.L, F = this.fog; this.night = L.night || 0; PR.night.value = this.night; GX.uni.uWet.value = L.rain || 0; F.near = L.fog[0]; F.far = Math.min(L.fog[1], this.q.far);
+      const d = this.sunD = sunDir(L.az, L.el), c = col(L.sun), h = col(L.hor); this.sun.color.copy(c); this.sun.intensity = 1.12 * L.si; this.hemi.intensity = this.hemiI = 2.15 * L.hi; this.hemi.color.set(L.sky); this.hemi.groundColor.set(L.gnd); F.color.copy(h);
       const u = this.sky.mat.uniforms; u.sd.value.copy(d); u.sc.value.copy(c); u.hor.value.copy(h); u.hb.value = 0;
-      GX.uni.uSunDir.value.copy(d); GX.uni.uSunCol.value.copy(c).multiplyScalar(this.sun.intensity * 0.32); GX.uni.uSkyTop.value.copy(col(L.top)); GX.uni.uSkyHor.value.copy(h); this.exp = L.exp;
+      GX.uni.uSunDir.value.copy(d); GX.uni.uSunCol.value.copy(c).multiplyScalar(this.sun.intensity * 0.32); GX.uni.uSkyTop.value.copy(col(L.top)); GX.uni.uSkyHor.value.copy(h); this.exp = L.exp; if (this.blobM) this.blobM.opacity = L.el === LIGHTS.evento.el ? 0.42 * sat(L.si / 2.6) : 0;
+    }
+    /** Cambia la hora y el tiempo con el mundo ya hecho: solo se rehacen el cielo, el horizonte y los reflejos. */
+    ponLuz(id) {
+      const L = LIGHTS[id] || LIGHTS.evento; if (this.L === L) return false; if (this.osc) this.oscuro(false); this.L = L; const R = this.R, viejo = [this.sky.mesh, this.back], muda = (a, b) => { const i = this.fuera.indexOf(a); if (i >= 0) this.fuera[i] = b; this.root.remove(a); this.root.add(b); };
+      this.disp = this.disp.filter(d => d !== this.sky && d !== this.envRT); this.sky.dispose(); this.envRT.dispose(); this.back.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+      this.sky = new Sky(R, L, this.q.sky); this.envRT = this.sky.env(R, col(L.suelo || '#8f9a55').multiplyScalar(0.7)); this.env = this.envRT.texture; this.disp.push(this.sky, this.envRT); this.back = backdrop(this.def, L); this.back.visible = !L.ciega; muda(viejo[0], this.sky.mesh); muda(viejo[1], this.back);
+      this.ajusta(); this.clima.pon(L); return true;
     }
 
     terrain() {
@@ -433,7 +444,7 @@
     blobs(list) {
       const c = GX.canvas(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 3, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.80)'); r.addColorStop(0.55, 'rgba(0,0,0,.46)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
       const t = new T3.CanvasTexture(c), d = this.sunD, l = Math.hypot(d.x, d.z) || 1, k = Math.min(2.4, l / Math.max(0.12, d.y)), ang = Math.atan2(d.x, d.z), T = this.T, sh = this.q.shadow ? this.shR * 0.8 : 0;
-      const m = new T3.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, color: '#000', opacity: 0.42 * sat(this.L.si / 2.6), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const m = this.blobM = new T3.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, color: '#000', opacity: 0.42 * sat(this.L.si / 2.6), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
       m.onBeforeCompile = s => { s.uniforms.uSh = { value: sh }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vA; uniform float uSh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat dd = distance(instanceMatrix[3].xyz, cameraPosition); vA = uSh > 0.0 ? smoothstep(uSh * 0.8, uSh * 1.25, dd) : 1.0;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vA;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vA;'); };
       const G = new T3.PlaneGeometry(1, 1, 1, 3); G.rotateX(-Math.PI / 2); this.disp.push(m, t);
       const near = list.filter(p => { const g = T.grid, i = clamp(Math.round((p.x - g.x0) / g.c), 0, g.nx - 1), j = clamp(Math.round((p.z - g.z0) / g.c), 0, g.nz - 1); return g.dist[j * g.nx + i] < 75 && !p.gone; });
@@ -468,6 +479,7 @@
     }
     reset() { for (const k in this.scat) this.scat[k].reset(); if (this.esc) this.esc.reset(); }
     dispose() {
+      this.clima.pon({}); GX.uni.uWet.value = 0;
       const geos = new Set(); this.root.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.isMeshBasicMaterial) o.material.dispose(); }); geos.forEach(g => g.dispose()); for (const d of this.disp) if (d && d.dispose) d.dispose();
       if (this.sun && this.sun.shadow.map) this.sun.shadow.map.dispose(); if (this.root.parent) this.root.parent.remove(this.root);
     }
