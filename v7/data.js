@@ -5,7 +5,9 @@
 
   /* ---------- El evento ----------
      Para otra semana basta con cambiar id, fechas y premio. El id separa las marcas de cada evento. */
-  RR.EVENTO = { id: 'hispanos1', name: 'Evento semanal', org: 'Hispanos', premio: '45 Robux', cifra: '45', moneda: 'Robux', desde: '2026-12-28T00:00:00+01:00', hasta: '2027-01-03T23:59:59+01:00' };
+  RR.EVENTO = { id: 'hispanos1', name: 'Evento semanal', org: 'Hispanos', premio: '45 Robux', cifra: '45', moneda: 'Robux', desde: '2026-12-28T00:00:00+01:00', hasta: '2027-01-03T23:59:59+01:00',
+    /* Del primero al último puesto con premio */
+    premios: ['45 Robux y rol «Campeón del Rally»', '20 Robux y rol «Subcampeón»', '10 Robux y rol «Podio»', 'Elige el nombre de un coche o una valla del próximo evento', 'Rol «Piloto Hispanos» con color propio durante un mes'] };
 
   /* ---------- Terreno común ---------- */
   RR.ENV_PHYS = { bosque: { off: 'hierba', ditch: 0.04, bank: 1.5, blend: 15 } };
