@@ -23,4 +23,4 @@ Del 31 de diciembre al 3 de enero hay un reto distinto cada día, de 0:00 a 23:5
 
 Para probar uno antes de su día, sin que cuente, abre su ficha y pulsa «Jugarlo antes, con clave». La clave la tiene la organización. Las marcas se envían y se publican igual que las del evento: el mismo archivo guarda todas.
 
-El código del juego está en la carpeta `v15` y los sonidos en `snd`. La procedencia y la licencia de cada grabación están en `CREDITOS.md`.
+El código del juego está en la carpeta `v16` y los sonidos en `snd`. La procedencia y la licencia de cada grabación están en `CREDITOS.md`.
