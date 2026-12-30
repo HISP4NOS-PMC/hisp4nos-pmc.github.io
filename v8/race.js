@@ -12,7 +12,8 @@
 
   class Race {
     /** o: {track, mode, car, up, paint, diff, rivals:[{name, car, up, pace, aggr, paint}], opt, dmg, ghost, best, cinta, graba}
-        cinta: mandos grabados que conducen en lugar del jugador · graba: objeto con pon(...) que los va guardando */
+        cinta: mandos grabados que conducen en lugar del jugador · graba: objeto con pon(...) que los va guardando
+        trampa: trazado del atajo trampa; solo en las carreras en directo, nunca al repetir una grabada */
     constructor(o) {
       this.o = o; const T = this.T = o.track; this.mode = o.mode; this.t = 0; this.state = 'parrilla'; this.count = 3.6; this.acc = 0;
       for (const q of T.cols) q.dead = !!q.off;                      // el tramo se reutiliza entre intentos
@@ -40,7 +41,7 @@
       // Referencias de tiempo cada 25 m
       this.step25 = 25; this.splits = []; this.nextSplit = 25; this.delta = null;
       this.rec = this.free ? [] : null; this.recT = 0;
-      this.auto = null; this.fade = 0; this.updatePos();
+      this.auto = null; this.fade = 0; this.trampa = (!o.cinta && o.trampa) || null; this.tr = null; this.updatePos();
       /* Mandos: el juego deja en raw lo que se pulsa {k: 0 teclas, 1 táctil, 2 mando · st · gas · fr · hb · man} y cada paso
          lo suaviza por su cuenta. Así la carrera no depende de los fotogramas y se puede repetir exacta. */
       this.raw = null; this.mano = { s: 0, t: 0, b: 0 }; this.q = { k: 0, st: 0, gas: 0, fr: 0, hb: 0, man: 0 }; this.cola = []; this.cinta = o.cinta || null; this.graba = o.graba || null; this.n = 0; this.espera = o.espera == null ? 1.4 : o.espera;
@@ -52,14 +53,14 @@
     pide(a) { this.cola.push(a); }
     /** Aplica los mandos de este paso, vengan del jugador o de una grabación, y los guarda si se está grabando. */
     mandos(h) {
-      const v = this.player, m = this.mano, q = this.q, run = this.free && this.state === 'carrera'; let ac = 0;
+      const v = this.player, m = this.mano, q = this.q, run = this.free && this.state === 'carrera' && !this.tr; let ac = 0;
       if (this.cinta) { if (run) ac = this.cinta.lee(this.n, q); }
       else {
         const r = this.raw, igual = q.k === r.k && r.k > 0 && (this.n & 1); if (!igual) { q.st = r.st; q.gas = r.gas; q.fr = r.fr; } q.k = r.k; q.hb = r.hb; q.man = r.man;      // los mandos analógicos se leen 30 veces por segundo
         if (this.cola.length) { ac = this.cola.shift(); if (ac === 4 && this.state !== 'carrera') ac = 0; } if (run && this.graba) this.graba.pon(q, ac);
       }
       if (run) this.n++;
-      v.manual = !!q.man; if (ac === 1) { if (v.manual && !v.rev) v.shift(v.gear + 1); } else if (ac === 2) { if (v.manual) v.shift(v.gear - 1); } else if (ac === 4) this.recover('Recuperado');
+      v.manual = !!q.man; if (ac === 1) { if (v.manual && !v.rev) v.shift(v.gear + 1); } else if (ac === 2) { if (v.manual) v.shift(v.gear - 1); } else if (ac === 4) { if (this.tr) this.tr.recoloca(); else this.recover('Recuperado'); }
       this.volante(h, q, v.speed); m.t += clamp(q.gas / QG - m.t, -12 * h, 9 * h); m.b += clamp(q.fr / QG - m.b, -14 * h, 10 * h);
       const i = v.input; i.steer = clamp(m.s, -1, 1); i.thr = m.t; i.brk = m.b; i.hb = q.hb;
     }
@@ -83,6 +84,7 @@
       this.alpha = this.acc / h;
     }
     tick(h) {
+      if (this.tr) return this.tr.tick(h);
       const T = this.T, cars = this.cars;
       for (const c of cars) { const v = c.v, p = c.prev || (c.prev = {}); p.x = v.x; p.y = v.y; p.z = v.z; p.qx = v.qx; p.qy = v.qy; p.qz = v.qz; p.qw = v.qw; }
       const sale = this.free && this.state === 'parrilla'; if (sale && !this.linea(h)) return;      // el tiempo arranca al pisar el gas
@@ -112,6 +114,7 @@
       for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) RR.carVsCar(cars[i].v, cars[j].v);
       if (run) { for (const c of cars) this.progress(c, h); this.updatePos(); this.scoring(h); }
       if (!isFinite(this.player.x + this.player.y + this.player.vx)) this.respawn(this.me);
+      if (this.trampa && this.state === 'carrera' && RR.Trampa.cae(this.trampa, this.player, this.mano.s)) this.tr = new RR.Trampa(this, this.trampa);
     }
     progress(c, h) {
       const T = this.T, v = c.v, n = T.n;

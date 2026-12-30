@@ -265,7 +265,7 @@
       this.road(); this.water(); yield 'Montando barreras';
       this.barriers(); this.porticos(); yield 'Plantando el paisaje';
       for (const _ of this.vegetation()) yield 'Plantando el paisaje';
-      this.landmarks();
+      this.landmarks(); this.fuera = this.root.children.filter(o => !o.isLight && o !== this.sun.target); if (this.T.trampa) this.esc = new RR.Escena(this);
       yield 'Abriendo el tramo';
     }
     lights() {
@@ -443,10 +443,18 @@
       const M = new T3.Matrix4(), X = new T3.Vector3(), Y = new T3.Vector3(), Z = new T3.Vector3(); L.forEach((p, i) => { Y.set(p.n[0], p.n[1], p.n[2]); Z.set(Math.sin(p.r), 0, Math.cos(p.r)); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); M.makeBasis(X.multiplyScalar(p.sx), Y, Z.multiplyScalar(p.sz)); M.setPosition(p.x, p.y, p.z); M.toArray(s.M, i * 16); });
     }
 
+    /** Bajo tierra no se ve nada de fuera: se esconde el paisaje y se apaga la luz del día. */
+    oscuro(on) {
+      if (!!on === !!this.osc) return; this.osc = !!on; const S = this.sun, H = this.hemi, F = this.fog;
+      if (on) { this.dia = { s: S.intensity, h: H.intensity, c: H.color.clone(), g: H.groundColor.clone(), f: F.color.clone(), n: F.near, l: F.far, v: this.fuera.map(o => o.visible) }; for (const o of this.fuera) o.visible = false; S.intensity *= 0.10; H.intensity = 1.25; H.color.set('#d9b8ff'); H.groundColor.set('#7a4a52'); F.color.set('#0c0714'); F.near = 14; F.far = 105; }
+      else { const d = this.dia; S.intensity = d.s; H.intensity = d.h; H.color.copy(d.c); H.groundColor.copy(d.g); F.color.copy(d.f); F.near = d.n; F.far = d.l; this.fuera.forEach((o, i) => { o.visible = d.v[i]; }); this.fz = true; }
+      if (this.fx) this.fx.light(S, H, F);
+    }
     /** cam: cámara · focus: punto que siguen las sombras */
     update(dt, cam, focus, force) {
       this.time += dt; GX.uni.uTime.value = this.time; if (focus) GX.uni.uCar.value.copy(focus);
       const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz) || 1, cx = e[12], cz = e[14];
+      if (this.osc) { this.sun.position.copy(focus || cam.position).addScaledVector(this.sunD, 120); this.sun.target.position.copy(focus || cam.position); this.sun.target.updateMatrixWorld(); return; } if (this.fz) { this.fz = false; force = true; }
       if (this.back) this.back.position.set(cx, (focus ? focus.y : e[13]) * 0.86, cz);
       for (const f of this.floats || []) { f[0].position.y = f[1] + Math.sin(this.time * 0.35 + f[2]) * 1.6; f[0].rotation.y = f[2] + this.time * 0.03; } for (const b of this.spin || []) b.rotation.z += dt * 0.55;
       // Reparte las actualizaciones entre fotogramas
@@ -458,7 +466,7 @@
       let t = type, i = idx; if (type === 'chevron') { const c = this.chev && this.chev[idx]; if (!c) return null; t = c[0]; i = c[1]; } const s = this.scat[t]; if (!s || i < 0) return null; s.kill(i); if (t === 'puerta' && this.scat.puertaN) this.scat.puertaN.kill(i);
       const l = s.lods[0].im, c = s.C ? new T3.Color(s.C[i * 3], s.C[i * 3 + 1], s.C[i * 3 + 2]) : null; return { geo: l.geometry, mat: l.material, m: new T3.Matrix4().fromArray(s.M, i * 16), type: t, tint: c };
     }
-    reset() { for (const k in this.scat) this.scat[k].reset(); }
+    reset() { for (const k in this.scat) this.scat[k].reset(); if (this.esc) this.esc.reset(); }
     dispose() {
       const geos = new Set(); this.root.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.isMeshBasicMaterial) o.material.dispose(); }); geos.forEach(g => g.dispose()); for (const d of this.disp) if (d && d.dispose) d.dispose();
       if (this.sun && this.sun.shadow.map) this.sun.shadow.map.dispose(); if (this.root.parent) this.root.parent.remove(this.root);

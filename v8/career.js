@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const RR = root.RR = root.RR || {}, U = RR.U, KEY = 'hispanos.partida.v1', GKEY = 'hispanos.fantasma.';
-  const SETTINGS = { quality: 'auto', master: 0.8, motor: 0.75, fx: 0.85, music: 0.45, musicOn: true, voice: true, steer: 'botones', autoGas: false, swap: false, abs: true, esp: 0.5, tcs: 0.5, damage: 1, manual: false, cam: 0, shake: true, rot: false, units: 'kmh', notes: true, sombras: 10 };
+  const SETTINGS = { quality: 'auto', master: 0.8, motor: 0.75, fx: 0.85, music: 0.45, musicOn: true, voice: true, steer: 'botones', autoGas: false, swap: false, abs: true, esp: 0.5, tcs: 0.5, damage: 1, manual: false, cam: 0, shake: true, rot: false, units: 'kmh', notes: true, sombras: 10, mandos: null };
   const blankUp = () => ({ motor: 0, neumaticos: 0, suspension: 0, frenos: 0 });
   const fresh = () => ({ v: 1, rev: 0, at: 0, name: '', num: 7, money: 1000, cars: { grillo: { up: blankUp(), paint: 0 } }, car: 'grillo', diff: 0, ev: {}, best: {}, stats: { runs: 0, races: 0, wins: 0, podiums: 0, km: 0, drift: 0, air: 0, top: 0, time: 0 }, seen: {}, set: { ...SETTINGS } });
 

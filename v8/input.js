@@ -5,9 +5,29 @@
   const KEYS = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'freno', ArrowDown: 'freno', KeyA: 'izq', ArrowLeft: 'izq', KeyD: 'der', ArrowRight: 'der', Space: 'mano', KeyE: 'sube', KeyQ: 'baja' };
   const ONCE = { Escape: 'pausa', KeyP: 'para', KeyR: 'reinicia', KeyF: 'recupera', KeyC: 'camara', KeyM: 'musica' };
 
+  /* ---------- Mandos táctiles: sitio de serie ----------
+     En horizontal (h) y en vertical (v): ancho y alto en su propia letra (l), y centro en em desde el borde más cercano;
+     negativo, desde la derecha o desde abajo. Todo está pensado para diestros: para zurdos se refleja. */
+  const MANDOS = {
+    izq: { n: 'Girar a la izquierda', h: [6.4, 6.4, 4.3, -4.3], v: [5.7, 6.6, 3.95, -4.4] },
+    der: { n: 'Girar a la derecha', h: [6.4, 6.4, 11.5, -4.3], v: [5.7, 6.6, 10.2, -4.4] },
+    rueda: { n: 'Volante', max: 1.5, h: [11.5, 11.5, 6.75, -6.75], v: [11.5, 11.5, 6.75, -6.75] },
+    mano: { n: 'Freno de mano', l: 0.92, h: [5, 4.6, -16, -3.216], v: [7.4, 3.8, -4.504, -11.9] },
+    freno: { n: 'Freno', h: [5.6, 6.4, -10.2, -4.3], v: [4.7, 7, -8.85, -4.6] },
+    gas: { n: 'Gas', h: [5.6, 8, -3.9, -5.1], v: [4.9, 9, -3.55, -5.6] },
+    baja: { n: 'Bajar marcha', l: 1.3, h: [4, 3.4, -9.5, -12.21], v: [4, 3.4, -9.5, -16.35] },
+    sube: { n: 'Subir marcha', l: 1.3, h: [4, 3.4, -3.7, -12.21], v: [4, 3.4, -3.7, -16.35] }
+  }, ESPEJO = { izq: 'der', der: 'izq' }, TINTES = [['De serie', ''], ['Crema', '#fff6e0'], ['Oro', '#ffc44d'], ['Rojo', '#ff5a4e'], ['Verde', '#6fe07a'], ['Azul', '#5ab8ff'], ['Rosa', '#ff7ad9']];
+  RR.MANDOS = MANDOS; RR.TINTES = TINTES;
+  /** Lo que ha elegido quien juega para un mando, sin valores imposibles. */
+  const limpia = (e, m) => { e = e && typeof e === 'object' ? e : {}; const n = (v, a, b, d) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d), x = n(e.x, -99, 99, null), y = n(e.y, -99, 99, null), si = x != null && y != null; return { x: si ? x : null, y: si ? y : null, k: n(e.k, 0.6, m.max || 1.8, 1), o: n(e.o, 0.2, 1, 1), c: TINTES[e.c | 0] ? e.c | 0 : 0, f: e.f ? 1 : 0 }; };
+  /** Disposición guardada, sin nada que no sea de fiar: {h: {mando: {x, y, k, o, c, f}}, v: {…}}. */
+  RR.limpiaMandos = d => { const R = {}; for (const o of ['h', 'v']) { const D = d && typeof d === 'object' ? d[o] : null, L = {}; if (!D || typeof D !== 'object') continue; for (const id in MANDOS) { const e = limpia(D[id], MANDOS[id]); if (e.x != null) L[id] = e; } if (Object.keys(L).length) R[o] = L; } return R; };
+  const choca = (a, b) => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - 0.02 && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - 0.02;
+
   class Input {
     constructor(app) {
-      this.app = app; this.k = {}; this.t = { gas: false, freno: false, mano: false, izq: false, der: false, sube: false, baja: false }; this.ptr = new Map(); this.an = 0; this.useAn = false; this.falsas = 0; this.on = false; this.cb = {}; this.wheelA = 0; this.gp = null; this.gpPrev = {}; this.slideO = null;
+      this.app = app; this.k = {}; this.t = { gas: false, freno: false, mano: false, izq: false, der: false, sube: false, baja: false }; this.ptr = new Map(); this.an = 0; this.useAn = false; this.falsas = 0; this.on = false; this.cb = {}; this.wheelA = 0; this.dis = {}; this.gp = null; this.gpPrev = {}; this.slideO = null;
       addEventListener('keydown', e => {
         if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
         const a = ONCE[e.code]; if (a && !e.repeat) { if (this.fire(a)) e.preventDefault(); }
@@ -24,12 +44,10 @@
 
     buildTouch() {
       const el = this.el = document.getElementById('tactil');
-      el.innerHTML = `<div class="t-dir" id="t-dir"><div class="t-b" data-t="izq">${RR.icon('izq')}</div><div class="t-b" data-t="der">${RR.icon('der')}</div></div>
-        <div class="t-rueda" id="t-rueda"><svg viewBox="-60 -60 120 120" aria-hidden="true"><circle r="48" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="17"/><circle r="48" fill="none" stroke="#fff" stroke-width="11"/><path d="M-48 0H-14M48 0H14M0 48V14" stroke="#fff" stroke-width="10"/><circle r="15" fill="#fff"/><rect x="-6" y="-55" width="12" height="13" fill="#c8202a"/></svg></div>
-        <div class="t-desliza" id="t-desliza"><i></i></div>
-        <div class="t-ped"><div class="t-b t-mano" data-t="mano"><span>Freno de mano</span></div><div class="t-b t-freno" data-t="freno"><span>Freno</span></div><div class="t-b t-gas" data-t="gas"><span>Gas</span></div></div>
-        <div class="t-marcha"><div class="t-b" data-t="baja">−</div><div class="t-b" data-t="sube">+</div></div>`;
-      this.btn = [...el.querySelectorAll('[data-t]')]; this.wheel = el.querySelector('#t-rueda'); this.slide = el.querySelector('#t-desliza');
+      const b = (id, c, t) => `<div class="t-b ${c}" data-m="${id}" data-t="${id}">${t}</div>`;
+      el.innerHTML = `<div class="t-rueda" data-m="rueda"><svg viewBox="-60 -60 120 120" aria-hidden="true"><circle r="48" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="17"/><circle r="48" fill="none" stroke="currentColor" stroke-width="11"/><path d="M-48 0H-14M48 0H14M0 48V14" stroke="currentColor" stroke-width="10"/><circle r="15" fill="currentColor"/><rect x="-6" y="-55" width="12" height="13" fill="#c8202a"/></svg></div>
+        <div class="t-desliza"><i></i></div>${b('izq', '', RR.icon('izq'))}${b('der', '', RR.icon('der'))}${b('mano', 't-mano', '<span>Freno de mano</span>')}${b('freno', 't-freno', '<span>Freno</span>')}${b('gas', 't-gas', '<span>Gas</span>')}${b('baja', '', '−')}${b('sube', '', '+')}`;
+      this.piezas = [...el.querySelectorAll('[data-m]')]; this.btn = [...el.querySelectorAll('[data-t]')]; this.wheel = el.querySelector('.t-rueda'); this.slide = el.querySelector('.t-desliza'); this.geo = [];
       const down = e => { if (!this.on) return; if (!e.isTrusted) this.falsas++; if (e.target.closest && e.target.closest('button')) return; this.touched = true; const p = this.pos(e); this.ptr.set(e.pointerId, { x: p[0], y: p[1], x0: p[0], y0: p[1], kind: this.kind(p) }); this.evalTouch(true); e.preventDefault(); };
       const move = e => { const q = this.ptr.get(e.pointerId); if (!q) return; const p = this.pos(e); q.x = p[0]; q.y = p[1]; this.evalTouch(); };
       const up = e => { if (this.ptr.delete(e.pointerId)) this.evalTouch(); };
@@ -37,24 +55,59 @@
       hud.addEventListener('contextmenu', e => e.preventDefault()); hud.addEventListener('touchstart', e => { if (this.on && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); }, { passive: false });
     }
     kind(p) {
+      if (this.toca(p[0], p[1], 1)) return 'boton';      // justo encima de un botón manda el botón, aunque caiga en la zona de girar
       if (this.mode === 'volante') { const r = this.rect(this.wheel), cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2; if (Math.hypot(p[0] - cx, p[1] - cy) < r[2] * 0.85) return 'volante'; }
       if (this.mode === 'deslizar') { const W = this.app.offsetWidth, half = this.swap ? p[0] > W * 0.5 : p[0] < W * 0.5; if (half) return 'deslizar'; }
       return 'boton';
     }
+    /** Botón bajo el dedo, con m píxeles de cortesía. Si dos se pisan, el de centro más cercano. */
+    toca(x, y, m) { let best = null, bd = m, bc = 1e9; for (const b of this.btn) { if (!b.offsetParent) continue; const r = this.rect(b), d = Math.hypot(Math.max(r[0] - x, 0, x - r[0] - r[2]), Math.max(r[1] - y, 0, y - r[1] - r[3])), c = Math.hypot((x - r[0]) / r[2] - 0.5, (y - r[1]) / r[3] - 0.5); if (d < bd || (best && d === bd && c < bc)) { best = b; bd = d; bc = c; } } return best; }
     evalTouch(first) {
       const t = { gas: false, freno: false, mano: false, izq: false, der: false, sube: false, baja: false }; let an = null;
       for (const q of this.ptr.values()) {
         if (q.kind === 'volante') { const r = this.rect(this.wheel), cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2, a = Math.atan2(q.x - cx, -(q.y - cy)); if (q.a == null) { q.a = a; q.acc = 0; } q.acc = clamp(q.acc + U.angle(a - q.a), -2.2, 2.2); q.a = a; an = q.acc / 1.55; continue; }
         if (q.kind === 'deslizar') { const D = Math.min(92, this.app.offsetWidth * 0.17); let dx = q.x - q.x0; if (dx > D) { q.x0 = q.x - D; dx = D; } else if (dx < -D) { q.x0 = q.x + D; dx = -D; } an = dx / D; this.slideO = [q.x0, q.y0, dx]; continue; }
         // Botones: el dedo puede resbalar de uno a otro
-        let best = null, bd = 1e9; for (const b of this.btn) { if (!b.offsetParent) continue; const r = this.rect(b), m = 16, dx = Math.max(r[0] - q.x, 0, q.x - r[0] - r[2]), dy = Math.max(r[1] - q.y, 0, q.y - r[1] - r[3]), d = Math.hypot(dx, dy); if (d < m && d < bd) { bd = d; best = b; } } if (best) t[best.dataset.t] = true;
+        const best = this.toca(q.x, q.y, 16); if (best) t[best.dataset.t] = true;
       }
       for (const g of ['sube', 'baja']) if (t[g] && !this.t[g]) this.fire(g);
       if (!this.t.mano && t.mano && navigator.vibrate) try { navigator.vibrate(12); } catch (e) { }
       this.t = t; this.useAn = an != null; if (an != null) this.an = clamp(an, -1, 1); else { this.slideO = null; } this.paintTouch();
     }
     paintTouch() { if (!this.btn) return; for (const b of this.btn) { const on = !!this.t[b.dataset.t]; if (b.on !== on) { b.on = on; b.classList.toggle('on', on); } } if (this.slide) { this.slide.style.display = this.slideO ? 'block' : 'none'; if (this.slideO) { this.slide.style.transform = `translate(${this.slideO[0]}px,${this.slideO[1]}px)`; this.slide.firstElementChild.style.transform = `translateX(${this.slideO[2]}px)`; } } }
-    config(s, touch) { this.mode = s.steer; this.swap = s.swap; this.autoGas = s.autoGas; this.manual = s.manual; this.el.className = `${touch ? 'si' : 'no'} m-${s.steer} ${s.swap ? 'zurdo' : ''} ${s.autoGas ? 'autogas' : ''} ${s.manual ? 'manual' : ''}`; this.showTouch = touch; }
+    config(s, touch) { this.mode = s.steer; this.swap = s.swap; this.autoGas = s.autoGas; this.manual = s.manual; this.dis = RR.limpiaMandos(s.mandos); this.el.className = `${touch ? 'si' : 'no'} m-${s.steer}${s.swap ? ' zurdo' : ''}`; this.showTouch = touch; this.place(); }
+
+    /* ---------- Colocación de los mandos ---------- */
+    usa(id) { return id === 'izq' || id === 'der' ? this.mode === 'botones' : id === 'rueda' ? this.mode === 'volante' : id === 'gas' ? !this.autoGas : id === 'sube' || id === 'baja' ? !!this.manual : true; }
+    /** Sitio de serie: sin pedal de gas, los demás se arriman al borde. */
+    serie(id, o) { const m = MANDOS[id][o]; return [m[2] + (this.autoGas && (id === 'freno' || (id === 'mano' && o === 'h')) ? (o === 'h' ? 6.3 : 5.4) : 0), m[3]]; }
+    /** Coloca cada mando donde lo haya puesto quien juega o en su sitio de serie, siempre dentro de la pantalla y sin tapar
+        los botones de pausa y recuperar. Los que nadie ha movido dejan sitio a los que sí. Medidas en em de #app. */
+    place() {
+      const A = this.app, fs = parseFloat(A.style.fontSize) || 16, W = A.offsetWidth / fs, H = A.offsetHeight / fs, o = A.classList.contains('ver') ? 'v' : 'h', D = (this.borrador || this.dis)[o] || {}, L = []; if (!(W > 0) || !(H > 0)) return; this.fs = fs; this.W = W; this.H = H; this.ori = o;
+      for (const el of this.piezas) {
+        const id = el.dataset.m, si = this.usa(id); el.hidden = !si; if (!si) continue; const cid = (this.swap && ESPEJO[id]) || id, m = MANDOS[cid], e = D[cid] || limpia(null, m), own = e.x != null, [sx, sy] = own ? [e.x, e.y] : this.serie(cid, o), x = this.swap ? -sx : sx, l = e.k * (m.l || 1);
+        L.push({ id, cid, el, own, w: m[o][0] * l, h: m[o][1] * l, l, cx: x < 0 ? W + x : x, cy: sy < 0 ? H + sy : sy, k: e.k, o: e.o, c: e.c, f: e.f });
+      }
+      const G = 0.3, cabe = (c, t, T) => (t + 2 * G > T ? T / 2 : clamp(c, t / 2 + G, T - t / 2 - G)), dentro = q => { q.cx = cabe(q.cx, q.w, W); q.cy = cabe(q.cy, q.h, H); }, fijos = [[W - 6.05, 2.45, 9.7, 2.9], [W - 4.33, (o === 'v' ? 12.5 : A.classList.contains('bajo') ? 12.3 : 14.5) + 1.09, 6.27, 2.18]].map(([cx, cy, w, h]) => ({ cx, cy, w, h }));
+      const aparta = (q, Z) => {
+        for (let n = 0; n < 8; n++) {
+          const z = Z.find(z => choca(q, z)); if (!z) return; const dx = (q.w + z.w) / 2 + 0.4, dy = (q.h + z.h) / 2 + 0.4; let b = null;
+          for (const [cx, cy] of [[z.cx - dx, q.cy], [z.cx + dx, q.cy], [q.cx, z.cy - dy], [q.cx, z.cy + dy]]) { if (Math.abs(cabe(cx, q.w, W) - cx) > 1e-6 || Math.abs(cabe(cy, q.h, H) - cy) > 1e-6) continue; const d = Math.hypot(cx - q.cx, cy - q.cy) + (Z.some(w => choca({ cx, cy, w: q.w, h: q.h }, w)) ? 50 : 0); if (!b || d < b.d) b = { d, cx, cy }; }
+          if (!b) return; q.cx = b.cx; q.cy = b.cy;
+        }
+      };
+      L.forEach(dentro); const P = L.filter(q => q.own); for (const q of P) aparta(q, fijos); for (const q of L) if (!q.own) { aparta(q, fijos.concat(P)); P.push(q); }
+      for (const q of L) {
+        const s = q.el.style, m = MANDOS[q.cid][o], em = v => (v / q.l).toFixed(3) + 'em', c = TINTES[q.c][1]; s.fontSize = q.l.toFixed(4) + 'em'; s.width = m[0] + 'em'; s.height = m[1] + 'em'; s.left = em(q.cx - q.w / 2); s.top = em(q.cy - q.h / 2); s.opacity = q.o < 1 || q.id === 'rueda' ? ((q.id === 'rueda' ? 0.85 : 1) * q.o).toFixed(3) : ''; q.el.classList.toggle('red', !!q.f && q.id !== 'rueda');
+        for (const [v, x] of [['--tc', c], ['--tb', c && c + 'cc'], ['--tf', c && c + 'cc']]) if (x) s.setProperty(v, x); else s.removeProperty(v);
+      }
+      this.geo = L; this.velocimetro(L, W, H, o);
+    }
+    /** El velocímetro no se queda debajo de un botón: sube un poco o, si no cabe sin tapar el coche, se va arriba. */
+    velocimetro(L, W, H, o) {
+      const w = 12.5, h = 3.95, cx = o === 'h' ? W / 2 : this.swap ? W - 1 - w / 2 : 1 + w / 2, b0 = o === 'h' ? 0.9 : 9.2, tapa = b => L.some(q => Math.abs(q.cx - cx) < (q.w + w) / 2 - 0.15 && Math.abs(q.cy - H + b + h / 2) < (q.h + h) / 2 - 0.15); let b = b0; while (b < b0 + 4.8 && tapa(b)) b += 0.4; if (tapa(b)) { b = H - h - (o === 'h' ? 1 : this.swap ? 15.2 : 12.6); if (tapa(b)) b = b0; } this.app.style.setProperty('--vb', b.toFixed(1) + 'em');
+    }
 
     pollPad() {
       let g = null; try { const L = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of L) if (p && p.connected && p.buttons.length > 7) { g = p; break; } } catch (e) { return null; } if (!g) return null;

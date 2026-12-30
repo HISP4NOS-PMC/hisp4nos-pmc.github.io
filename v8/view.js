@@ -46,7 +46,7 @@
     async loadWorld(T, tick) {
       this.endRace(); this.dropMenuCar(); if (this.fx) { this.fx.dispose(); this.fx = null; } if (this.world) { this.world.dispose(); this.world = null; } this.scene = new T3.Scene(); this.T = T;
       const w = this.world = new RR.World(this.R, T, this.q); let i = 0; for (const msg of w.build()) await tick(Math.min(1, ++i / 15), msg);
-      this.scene.add(w.root); this.scene.fog = w.fog; this.fx = new RR.Effects(w.root, T, this.q); this.fx.light(w.sun, w.hemi, w.fog); this.shadowBlob(); this.mode = 'menu';
+      this.scene.add(w.root); this.scene.fog = w.fog; this.fx = new RR.Effects(w.root, T, this.q); this.fx.light(w.sun, w.hemi, w.fog); w.fx = this.fx; this.shadowBlob(); this.mode = 'menu';
     }
     dropMenuCar() { if (this.menuCar) { this.menuCar.dispose(); this.menuCar = null; this.menuKey = ''; } }
     /** Coche de los menús, aparcado ante el pórtico de salida y mirando a la cámara. dir: sentido de entrada. */
@@ -57,7 +57,7 @@
       const p = this.T.point(this.T.startS - 3.4, 0); this.mp = [p.x, p.y + 0.02, p.z, p.psi + Math.PI - 0.40];
     }
     look(name) { this.shot = (SHOTS[name] || SHOTS.menu).slice(); this.shotName = name; }
-    enterMenu(cut) { this.endRace(); this.mode = 'menu'; this.world.reset(); this.fx.clear(); if (this.menuCar) this.menuCar.root.visible = true; if (cut) this.cur = this.shot.slice(); this.fresh = true; }
+    enterMenu(cut) { this.endRace(); this.mode = 'menu'; this.world.reset(); this.fx.clear(); this.fx.T = this.fx.deb.T = this.T; if (this.menuCar) this.menuCar.root.visible = true; if (cut) this.cur = this.shot.slice(); this.fresh = true; }
     menuFrame(dt) {
       this.mt += dt; const s = this.shot, c = this.cur, k = 1 - Math.exp(-3.6 * dt), m = this.menuCar, V = this.mp; if (!V) return; for (let i = 0; i < 7; i++) c[i] += (s[i] - c[i]) * k; const free = this.shotName === 'garaje' || this.shotName === 'menu'; if (!this.held && !free) this.drag = damp(this.drag, 0, 2.5, dt);
       const y0 = V[3], sn = Math.sin(y0), cs = Math.cos(y0); if (m) { this.slide = damp(this.slide, 0, 6, dt); const e = this.slide * 6; m.root.position.set(V[0] + cs * e, V[1], V[2] - sn * e); m.root.rotation.set(0, y0, 0); for (const w of m.wheels) w.w.rotation.x = this.slide * 12; const st = ['neumaticos', 'frenos', 'suspension'].includes(this.shotName) ? 0.42 : -0.22; this.st = damp(this.st || 0, st, 4, dt); m.wheels[0].h.rotation.y = m.wheels[1].h.rotation.y = this.st; m.body.position.y = this.shotName === 'suspension' ? Math.sin(this.mt * 3.2) * 0.045 : Math.sin(this.mt * 1.7) * 0.002; }
@@ -90,7 +90,7 @@
     }
     /** Mueve las sombras: se esfuman cuando te acercas para no taparte la carretera. */
     moveGhosts(race, P) {
-      const t = race.state === 'parrilla' ? 0 : race.t, cp = this.cam.position, on = race.state === 'carrera'; race.sombras = this.ghosts;
+      const t = race.state === 'parrilla' ? 0 : race.t, cp = this.cam.position, on = race.state === 'carrera' && !race.tr; race.sombras = this.ghosts;
       for (const g of this.ghosts) {
         const q = RR.ghostAt(g.d, t, g.p), ok = !!q && !q.end && on, d = ok ? Math.hypot(q.x - P.x, q.z - P.z) : 0; g.on = ok; g.m.visible = ok && d > 3.2 && d < 500; g.tag.visible = g.m.visible && d > 5; if (!g.m.visible) continue;
         g.m.position.set(q.x, q.y, q.z); g.m.quaternion.set(q.qx, q.qy, q.qz, q.qw); const k = smooth(3, 14, d); g.m.material.opacity = 0.08 + (g.d.yo ? 0.26 : 0.34) * k;
@@ -107,17 +107,17 @@
 
     /** Dibuja un fotograma de carrera. */
     raceFrame(dt, paused) {
-      const race = this.race, w = this.world, fx = this.fx, me = race.me, v = race.player; if (!paused) for (const c of race.cars) this.events(c, dt);
+      const race = this.race, w = this.world, fx = this.fx, me = race.me, v = race.player, tf = race.tr ? race.tr.f : -1; fx.T = fx.deb.T = race.T; if (!paused) for (const c of race.cars) this.events(c, dt);
       const P = race.pose(me); this.camera(dt); const cp = this.cam.position, M = MM, X = VX, Y = VY, Z = VZ; let bi = 0; if (!paused) fx.update(dt);
       for (const c of race.cars) {
-        const m = c.mesh, q = race.pose(c), d = Math.hypot(q.x - cp.x, q.z - cp.z); m.root.visible = !(c.me && CAMS[this.camMode].hood && race.state !== 'meta') && d < 620; m.sync(c.v, q); if (!m.root.visible && !c.me) continue;
+        const m = c.mesh, q = race.pose(c), d = Math.hypot(q.x - cp.x, q.z - cp.z); m.root.visible = !(c.me && (tf > 4 || CAMS[this.camMode].hood && race.state !== 'meta' && tf < 2)) && !(tf === 1 && !c.me) && d < 620; m.sync(c.v, q); if (!m.root.visible && !c.me) continue;
         const br = c.v.input.brk > 0.1 && !c.v.rev && !c.v.hold; m.setLights(0.22, br ? 2.4 : 0.22, c.v.rev ? 2 : 0.05, 0.12);
         if (!paused) { const S = RR.SURF[c.v.w[3].surf].id, r = { barro: 0.030, tierra: 0.0035, grava: 0.003, hierba: 0.006 }[S] || 0; m.uni.dirt.value = clamp(m.uni.dirt.value + r * dt * sat(c.v.speed / 18), 0, 0.42); if (d < 150) { fx.car(c, dt, c.me ? 1 : d < 60 ? 0.5 : 0.25, c.id); if (c.me && w.def.zonas[race.T.zona[c.v.hint]].id === 'hayedo' && c.v.speed > 12 && Math.random() < dt * 9) fx.leaves(q.x, q.y, q.z, c.v.vx, c.v.vz, LEAF); } }
         // Sombra de contacto
-        if (d < 130 && bi < 8) { const g = race.T.ground(q.x, q.z, c.v.hint, G0), hh = clamp(1 - (q.y - c.v.p.cg - g.h) / 2.4, 0, 1); if (hh > 0.02) { Y.set(g.nx, g.ny, g.nz); Z.set(c.v.R[2], 0, c.v.R[8]); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); M.makeBasis(X.multiplyScalar(m.car.W * 1.42 * (0.7 + 0.3 * hh)), Y, Z.multiplyScalar(m.car.L * 1.24 * (0.7 + 0.3 * hh))); M.setPosition(q.x, g.h + 0.045, q.z); this.blob.setMatrixAt(bi++, M); } }
+        if (d < 130 && bi < 8 && !(c.me && tf > 4)) { const g = race.T.ground(q.x, q.z, c.v.hint, G0), hh = clamp(1 - (q.y - c.v.p.cg - g.h) / 2.4, 0, 1); if (hh > 0.02) { Y.set(g.nx, g.ny, g.nz); Z.set(c.v.R[2], 0, c.v.R[8]); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); M.makeBasis(X.multiplyScalar(m.car.W * 1.42 * (0.7 + 0.3 * hh)), Y, Z.multiplyScalar(m.car.L * 1.24 * (0.7 + 0.3 * hh))); M.setPosition(q.x, g.h + 0.045, q.z); this.blob.setMatrixAt(bi++, M); } }
       }
       this.blob.count = bi; this.blob.instanceMatrix.needsUpdate = true;
-      if (this.ghosts.length) this.moveGhosts(race, P);
+      if (this.ghosts.length) this.moveGhosts(race, P); if (w.esc) w.esc.update(paused ? 0 : dt, race, this);
       this.focus.set(P.x, P.y, P.z); w.update(paused ? 0 : dt, this.cam, this.focus); fx.flush();
       if (this.post) { const u = this.post.u, k = this.effects ? smooth(20, 58, v.speed) : 0; u.blur.value = damp(u.blur.value, this.fin ? 0 : k * 0.085 + (v.launch > 0 ? 0.03 : 0), 6, dt || 0.016); this.flash = Math.max(0, this.flash - dt * 2.2); u.flash.value = this.flash * 0.22; }
       this.R.toneMappingExposure = w.exp; this.draw();
@@ -174,6 +174,12 @@
       V2.set(P.x + v.vx / h * ad, P.y + 0.35, P.z + v.vz / h * ad); if (corte) { this.lk.copy(V2); cam.fov = f; } else { this.lk.lerp(V2, 1 - Math.exp(-14 * dt)); cam.fov = damp(cam.fov, f, 5, dt); } cam.position.set(q.x, q.y, q.z); cam.up.set(0, 1, 0); cam.lookAt(this.lk); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return true;
     }
 
+    /** Ante el dragón, la cámara se abre para que quepan los dos. */
+    cine(P, race) {
+      const e = this.world.esc, T = race.T, i = race.me.pi, k = smooth(0.4, 1.7, e.tx), b = smooth(0, 1.6, e.boom), pr = this.w < this.h, a = (pr ? 11.5 : 8.8) + 4 * b, l = pr ? 1.1 : 2.5, x = P.x - T.tx[i] * a + T.tz[i] * l, z = P.z - T.tz[i] * a - T.tx[i] * l;
+      this.cam.position.lerp(V1.set(x, Math.max(T.heightAt(x, z) + 0.7, P.y + 2.3 + 1.5 * b), z), k); const D = e.draP, u = pr ? 0.5 : 0.62; this.lk.lerp(V2.set(lerp(P.x, D.x, u), lerp(P.y + 0.6, D.y + 5.4, pr ? 0.62 : u), lerp(P.z, D.z, u)), k);
+    }
+
     /* ---------- Cámara de carrera ---------- */
     camera(dt, snap) {
       let C = CAMS[this.camMode]; const race = this.race, v = race.player, P = race.pose(race.me), cam = this.cam, T = race.T; this.focus.set(P.x, P.y, P.z);
@@ -183,6 +189,7 @@
         this.fin += dt; const a = hd + 0.62 + this.fin * 0.10, d = 6.8, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d, s = snap ? 1 : 1 - Math.exp(-2.4 * dt); cam.position.lerp(V1.set(x, Math.max(P.y + 1.5, T.heightAt(x, z) + 0.7), z), s); this.lk.lerp(V2.set(P.x, P.y + 0.35, P.z), 1 - Math.exp(-7 * dt)); cam.up.set(0, 1, 0); cam.lookAt(this.lk); cam.fov = damp(cam.fov, this.fov(44), 2, dt); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return;
       }
       if (C.tele) { if (this.tele(P, sp, dt, snap)) return; C = CAMS[0]; }
+      const tr = race.tr; if (tr && (C.hood && tr.f > 1 || C.top && tr.f > 0)) C = CAMS[0];
       if (C.hood) {
         const x = P.qx, y = P.qy, z = P.qz, w = P.qw, R0 = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], yy = 0.86, zz = 0.30, la = clamp(v.beta, -0.5, 0.5) * 0.35;
         cam.position.set(P.x + R0[1] * yy + R0[2] * zz, P.y + R0[4] * yy + R0[5] * zz, P.z + R0[7] * yy + R0[8] * zz); this.lk.set(cam.position.x + (R0[2] * Math.cos(la) + R0[0] * Math.sin(la)) * 12, cam.position.y + R0[5] * 12 - 0.35, cam.position.z + (R0[8] * Math.cos(la) + R0[6] * Math.sin(la)) * 12); cam.up.set(R0[1] * 0.6, 1, R0[7] * 0.6).normalize(); this.cy = hd;
@@ -194,6 +201,7 @@
         const pr = this.w < this.h ? 1.08 : 1, d = this.cd * pr, h = C.h * pr, sx = Math.sin(this.cy), sz = Math.cos(this.cy), sl = clamp(v.R[5], -0.35, 0.35), x = P.x - sx * d, z = P.z - sz * d, g = T.heightAt(x, z) + 0.75, y = Math.max(g, this.cyy + h - v.p.cg * 0.4 - (C.top ? 0 : sl * d * 0.62)); this.camY = this.camY == null || snap ? y : Math.max(g, damp(this.camY, y, 16, dt));
         cam.position.set(x, this.camY, z); this.lk.set(P.x + sx * C.la, this.cyy + C.ly + sl * C.la * 0.62, P.z + sz * C.la); const roll = clamp(-v.wy * sp * 0.0009, -0.04, 0.04); this.roll = damp(this.roll || 0, this.effects ? roll : 0, 4, dt); cam.up.set(Math.cos(this.cy) * this.roll, 1, -Math.sin(this.cy) * this.roll).normalize();
       }
+      if (tr && tr.f > 2) this.cine(P, race);
       cam.position.x += sh(41, 1) * q; cam.position.y += sh(53, 2) * q * 0.9; cam.position.z += sh(47, 3) * q; cam.lookAt(this.lk);
       const f = C.fov + smooth(12, 58, sp) * (C.top ? 6 : 15) + (v.launch > 0 ? 3 : 0); cam.fov = snap ? this.fov(f) : damp(cam.fov, this.fov(f), 3.2, dt); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     }
