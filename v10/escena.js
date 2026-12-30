@@ -6,7 +6,8 @@
   /* El desconocido y el dragón comparten colores y sombrero: por algo será */
   const P = {}; for (const [k, v] of Object.entries({ p1: '#8148ea', p2: '#5f2fc0', p3: '#41208a', b1: '#ffd257', b2: '#eba62c', m1: '#ff7040', m2: '#d84a2a', h: '#fff0c9', n: '#1c1128', r: '#cf2430', o: '#e4b04a', w: '#f7f1e2', wd: '#7a5636', w2: '#5c3f28', ti: '#b08a5c', pi: '#8b8478', p5: '#6f685e' })) P[k] = col(v);
   const caja = (L, M, w, h, d, x, y, z, c, rx, ry, rz) => { const k = L.k; L.k = 0; L.add(new T3.BoxGeometry(w, h, d), M.clone().multiply(mat(x, y, z, rx, ry, rz)), c); L.k = k; }, I4 = new T3.Matrix4();
-  const outBack = t => { const q = t - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; }, tramo = (t, a, b) => smooth(a, b, t);
+  const outBack = t => { const q = t - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; }, tramo = (t, a, b) => smooth(a, b, t), SILABA = 0.16,
+    guion = x => x < K.RUGE ? x : Math.max(K.RUGE, x - K.HABLA);       // reloj del dragón: mientras habla, lo demás espera
   /** Sombrero de ala ancha con cinta dorada. */
   const sombrero = L => { L.cone(0.62, 0.60, 0.06, 10, 0, 0, 0, P.r); L.cone(0.36, 0.29, 0.40, 8, 0, 0.22, 0, P.r); L.cone(0.375, 0.365, 0.10, 8, 0, 0.09, 0, P.o); L.box(0.05, 0.36, 0.13, 0.36, 0.28, -0.05, P.w, 0.2, 0, -0.35); };
 
@@ -138,9 +139,9 @@
       if (this.tx >= 0) this.dragon(dt, race, view);
       if (this.boom >= 0) this.restos(dt, race, view);
     }
-    /** El guion del dragón: brota del suelo, ruge, coge aire, escupe fuego y se ríe. */
+    /** El guion del dragón: brota del suelo, ruge, dice quién lo envía, coge aire, escupe fuego y se ríe. */
     dragon(dt, race, view) {
-      const d = this.dra, x0 = this.tx, x = this.tx = x0 + dt, V = race.player, fx = view.fx, D = this.draP, cruza = q => x0 < q && x >= q; d.pose(x, this.t); d.g.position.y = D.y + lerp(-12.5, 0, outBack(sat(x / 0.9)));
+      const d = this.dra, x0 = guion(this.tx), real = this.tx += dt, x = guion(real), V = race.player, fx = view.fx, D = this.draP, cruza = q => x0 < q && x >= q; d.pose(real, this.t); d.g.position.y = D.y + lerp(-12.5, 0, outBack(sat(x / 0.9)));
       if (x < 1 && dt) { for (let i = 0; i < 2; i++) { const a = R() * 6.3; fx.puff(D.x + Math.sin(a) * 4, D.y + 0.2, D.z + Math.cos(a) * 4, 2, TIERRA, 3.8, 0.5, Math.sin(a) * 3, Math.cos(a) * 3); } fx.chips(D.x + rnd(-3, 3), D.y + 0.3, D.z + rnd(-3, 3), 7, 0, 4, 0, BARRO, 2.6); view.shake = Math.max(view.shake, 0.62); } if (x > 1.05 && x < 1.95) view.shake = Math.max(view.shake, 0.5); if (cruza(0.85)) view.shake = 1.1;
       d.boca.getWorldPosition(X); this.fue.count = 0;
       if (x > 3.0 && x < 4.6) {                                            // chorro de cubos de fuego
@@ -174,11 +175,11 @@
       this.col = []; p = sub(g, 4.2, -0.4, -2.2); for (let i = 0; i < 4; i++) { const L = new LP(100 + i, 0.03), w = 1.3 - i * 0.24; L.box(w, 1.5, w, 0, 0.6, 0, i & 1 ? P.p2 : P.p1); if (i === 3) { L.box(1.4, 1.4, 0.4, 0, 1.75, 0, P.m1, 0, 0, 0.785); } ma(L, p); this.col.push(p); p = sub(p, 0, 1.3, 0); }
     }
     /** x: segundos desde que asoma · t: reloj general */
-    pose(x, t) {
-      const rug = tramo(x, 0.95, 1.12) * (1 - tramo(x, 1.8, 2.1)), air = tramo(x, 2.35, 2.75) * (1 - tramo(x, 2.95, 3.06)), fue = tramo(x, 2.95, 3.08) * (1 - tramo(x, 4.0, 4.25)), ris = tramo(x, 4.5, 4.8), ja = ris * (0.5 + 0.5 * Math.sin(x * 21)), sw = Math.sin(t * 1.7) * 0.04, ab = tramo(x, 0.55, 1.05);
-      const base = [-0.34, -0.16, 0.16, 0.36]; let s = 0; this.cue.forEach((c, i) => { const a = base[i] + rug * [-0.14, -0.12, -0.06, 0][i] + air * [-0.26, -0.18, -0.05, 0.05][i] + fue * [0.42, 0.26, 0.04, -0.10][i] + ris * (-0.06 + 0.05 * Math.sin(x * 10.5 + i)); s += a; c.rotation.x = a; c.rotation.z = sw * (i + 1) + rug * Math.sin(x * 34) * 0.012; c.rotation.y = sw * 1.6; });
-      this.cab.rotation.x = -s + 0.60 - rug * 0.86 - air * 0.34 + fue * 0.02 - ris * 0.16 + ja * 0.10; this.cab.rotation.z = rug * Math.sin(x * 41) * 0.05 + ris * Math.sin(x * 5) * 0.10; this.man.rotation.x = 0.06 + rug * (0.74 + Math.sin(x * 47) * 0.05) + air * 0.18 + fue * 0.72 + ja * 0.42; const br = Math.max(air * 0.9, fue); this.bra0.visible = br > 0.05; this.bra0.scale.set(1, 0.5 + br * 0.9, 1); this.bra0.material.color.setRGB(1.6 * br + 0.3, 0.75 * br + 0.1, 0.12);
-      for (const [a, b, q] of this.bra) { a.rotation.x = -0.35 - ris * (q > 0 ? 0 : 0.0) + rug * -0.25; a.rotation.z = q * (0.10 + rug * 0.5 + ris * 0.12 * Math.sin(x * 10)); b.rotation.x = -0.80 - rug * 0.35; }
+    pose(real, t) {
+      const x = guion(real), u = real - K.RUGE, hab = tramo(u, 0, 0.22) * (1 - tramo(u, 2.45, 2.7)), sil = hab * Math.pow(Math.abs(Math.sin(u * Math.PI / SILABA)), 0.7) * (0.65 + 0.35 * Math.sin(u * 9)), rug = tramo(x, 0.95, 1.12) * (1 - tramo(x, 1.8, 2.1)), air = tramo(x, 2.35, 2.75) * (1 - tramo(x, 2.95, 3.06)), fue = tramo(x, 2.95, 3.08) * (1 - tramo(x, 4.0, 4.25)), ris = tramo(x, 4.5, 4.8), ja = ris * (0.5 + 0.5 * Math.sin(x * 21)), sw = Math.sin(t * 1.7) * 0.04, ab = tramo(x, 0.55, 1.05);
+      const base = [-0.34, -0.16, 0.16, 0.36]; let s = 0; this.cue.forEach((c, i) => { const a = base[i] + rug * [-0.14, -0.12, -0.06, 0][i] + air * [-0.26, -0.18, -0.05, 0.05][i] + fue * [0.42, 0.26, 0.04, -0.10][i] + ris * (-0.06 + 0.05 * Math.sin(x * 10.5 + i)) + hab * ([0.10, 0.08, 0, 0][i] + 0.035 * Math.sin(real * 5.2 + i)); s += a; c.rotation.x = a; c.rotation.z = sw * (i + 1) + rug * Math.sin(x * 34) * 0.012; c.rotation.y = sw * 1.6; });
+      this.cab.rotation.x = -s + 0.60 - rug * 0.86 - air * 0.34 + fue * 0.02 - ris * 0.16 + ja * 0.10 - sil * 0.09; this.cab.rotation.z = rug * Math.sin(x * 41) * 0.05 + ris * Math.sin(x * 5) * 0.10 + hab * Math.sin(real * 3.4) * 0.09; this.man.rotation.x = 0.06 + rug * (0.74 + Math.sin(x * 47) * 0.05) + air * 0.18 + fue * 0.72 + ja * 0.42 + sil * 0.40; const br = Math.max(air * 0.9, fue); this.bra0.visible = br > 0.05; this.bra0.scale.set(1, 0.5 + br * 0.9, 1); this.bra0.material.color.setRGB(1.6 * br + 0.3, 0.75 * br + 0.1, 0.12);
+      for (const [a, b, q] of this.bra) { a.rotation.x = -0.35 + rug * -0.25 - (q > 0 ? hab * (0.85 + 0.22 * Math.sin(real * 7)) : 0); a.rotation.z = q * (0.10 + rug * 0.5 + ris * 0.12 * Math.sin(x * 10)); b.rotation.x = -0.80 - rug * 0.35 - (q > 0 ? hab * 0.45 : 0); }
       const al = Math.sin(t * 3.1) * 0.13; for (const [a, b, q] of this.ala) { a.rotation.z = q * lerp(1.32, 0.46 + al + rug * 0.22 + fue * 0.12, ab); b.rotation.z = q * lerp(-2.55, -0.42 + al * 1.3 + rug * 0.2, ab); a.rotation.y = q * lerp(0.2, 0.16, ab); }
       this.col.forEach((c, i) => { c.rotation.z = (i ? 0.16 : -0.35) + Math.sin(t * 2.3 - i * 0.8) * 0.20; }); const so = tramo(x, 5.0, 5.18) * (1 - tramo(x, 5.32, 5.5)); this.som.position.y = 2.16 + so * 1.5; this.som.rotation.y = so * 3; const k = 1 + air * 0.03 + ja * 0.012; this.g.scale.set(0.84 * k, 0.84 * (1 + ja * 0.012), 0.84 * k);
     }

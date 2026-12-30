@@ -8,12 +8,14 @@
   /* Metros desde el principio del camino: PISA, donde ya no hay vuelta atrás; BOCA, la entrada de la mina; NEGRO, donde se
      pasa a la oscuridad; LUZ, el final del túnel. Y desde la meta hacia atrás: por dónde sale el coche, dónde se para y dónde aparece el dragón. */
   const PISA = 38, BOCA = 53.5, NEGRO = 56, SALE = 75, PARA = 26, DRAGON = 8;
+  /* Ante el dragón, en segundos desde que asoma: cuándo acaba de rugir y cuánto habla antes de coger aire. */
+  const RUGE = 2.2, HABLA = 2.8, FRASE = ['¡En mi cueva', 'no hay atajos!'];
   const PLAN = [{ R: 60, a: 45, s: 1, seco: 1 }, { L: 27 }, { R: 105, a: 36, s: -1 }, { L: 18 }, { R: 92, a: 46, s: 1 }, { L: 26 }, { R: 110, a: 30, s: -1 }, { L: 92 }];
   const COTAS = [[NEGRO, 0], [72, -1.6], [128, -8.6], [176, -11], [188, -10.1], [200, -11.6], [258, -14], [308, -12.4], [343, -6.5], [428, 9]];
 
   /** Lo que se oye y se lee dentro: [segundos en el túnel, texto, tono]. */
   const AVISOS = [[0.9, 'Te ahorras 1.500 metros', 'ok'], [3.6, '«Tú confía en mí»', ''], [7.2, '«¡Ya casi estás!»', '']];
-  RR.TRAMPA = { PISA, BOCA, NEGRO, SALE, PARA, DRAGON };
+  RR.TRAMPA = { PISA, BOCA, NEGRO, SALE, PARA, DRAGON, RUGE, HABLA, FRASE };
   /** Trazado del camino y del túnel, con la misma forma que un tramo para que el coche ruede por él. */
   RR.buildTrampa = function (T) {
     const A = new T.constructor({ env: T.def.env, zonas: T.def.zonas }), p0 = T.point(518, -0.5), P = [[p0.x, p0.z]]; let x = p0.x, z = p0.z, psi = p0.psi;
@@ -88,7 +90,8 @@
     sale() { const R = this.R, v = R.player, T = this.T; this.pasa(T); v.place(T.finishS - SALE, 0, 19); v.y += 0.9; v.vy = 7; v.wx = v.wy = v.wz = 0; const i = v.input; i.steer = i.thr = i.brk = i.hb = 0; R.me.prev = null; this.fase(2); }
     guion(h, o) {
       const R = this.R, v = R.player, i = v.input, T = this.T; R.me.prog = o.s - T.startS; i.thr = 0; i.hb = 0; i.brk = this.clava ? 0.7 : 0; if (this.f < 5) this.apunta(o, T); if (this.f > 2 && v.speed < 1.2 && v.grounded > 2) v.hold = true;
-      if (this.f === 2 && this.tf > 1.15) this.fase(3); else if (this.f === 3 && this.tf > 3.0) this.fase(4); else if (this.f === 4 && this.tf > 0.95) { this.fase(5); v.hold = true; v.vx = v.vy = v.vz = v.wx = v.wy = v.wz = 0; } else if (this.f === 5 && this.tf > 2.6) this.fase(6);
+      if (this.f === 3 && !this.dijo && this.tf > RUGE) { this.dijo = true; R.ev.push({ t: 'habla' }); }
+      if (this.f === 2 && this.tf > 1.15) this.fase(3); else if (this.f === 3 && this.tf > 3.0 + HABLA) this.fase(4); else if (this.f === 4 && this.tf > 0.95) { this.fase(5); v.hold = true; v.vx = v.vy = v.vz = v.wx = v.wy = v.wz = 0; } else if (this.f === 5 && this.tf > 2.6) this.fase(6);
     }
     /** Se clava antes de llegar al dragón, vaya como vaya. */
     frena() { const v = this.R.player, T = this.T, L = T.finishS - PARA - (this.R.me.prog + T.startS), q = Math.hypot(v.vx, v.vz), m = Math.sqrt(Math.max(0, 2 * 11 * L)); this.clava = v.grounded > 1 && q > m * 0.9; if (v.grounded > 1 && q > m) { const k = m / q; v.vx *= k; v.vz *= k; } }

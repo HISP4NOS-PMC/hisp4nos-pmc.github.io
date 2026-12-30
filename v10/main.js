@@ -101,13 +101,13 @@
         case 'luz': H.huge(e.n); A.light(false); break; case 'ya': H.huge('¡Ya!', 'ya'); A.light(true); break; case 'sale': A.light(true); if (r.graba) this.reloj = { t0: this.horas(), off: [0, 0], n: 0, parado: 0, f: 0, p: null }; break;
         case 'puntos': if (e.label !== 'Tramo limpio') { H.points(e.p, e.label); A.point(); } break; case 'msg': H.say(e.m); break;
         case 'puerta': if (r.free) H.paso(`Puerta ${e.n} de ${e.of}${e.delta != null ? '  ' + U.delta(e.delta) : ''}`, e.delta == null ? '' : e.delta <= 0 ? 'ok' : 'mal'); A.point(); break;
-        case 'dice': H.say(e.m, e.k, 2300); break; case 'trampa': this.enTrampa(e.f); break;
+        case 'dice': H.say(e.m, e.k, 2300); break; case 'trampa': this.enTrampa(e.f); break; case 'habla': A.habla(RR.TRAMPA.FRASE.join(' ')); break;
         case 'vuelve': H.say(e.m + (e.pen ? '   +3 s' : ''), 'mal', 1800); break;
         case 'meta': H.huge(r.free ? 'Meta' : e.pos === 1 ? '¡Victoria!' : e.pos + '.º', r.free || e.pos > 1 ? 'peq' : 'ya peq'); A.finish(r.free || e.pos <= 3); this.endT = 1.7; if (r.graba) this.ficha = this.apunta(r); break;
       }
       r.ev.length = 0;
     }
-    /** El atajo trampa, fase a fase: camino, túnel, salida, dragón, fuego, destrozo y moraleja. */
+    /** El atajo trampa, fase a fase: camino, túnel, salida, dragón (que además habla), fuego, destrozo y moraleja. */
     enTrampa(f) {
       const H = this.hud, A = RR.audio, r = this.race, esc = this.view.world.esc; if (esc) esc.fase(f, r, this.view); this.app.classList.toggle('jefe', f > 2);
       if (f === 0) { H.pt = 0; if (r.delta == null) H.text('d', H.delta, ''); H.say('«¡Eso es! ¡Sigue, sigue!»', '', 1500); A.decir('¡Eso es! ¡Sigue, sigue!', 1.7, 1.25); } else if (f === 1) { H.velo('#000', 0.7); A.cueva(true); A.play('cueva'); } else if (f === 2) { H.velo('#fff', 0.55); A.cueva(false); A.play(null); A.explota(0.55); H.say('¡La meta!', 'ok', 1100); }

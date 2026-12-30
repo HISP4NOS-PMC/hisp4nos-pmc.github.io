@@ -172,12 +172,17 @@
     fuego(d) { if (!this.ok) return; const t = this.ctx.currentTime; this.soplo(d, 1.0, 420, 1500, 0.5, 1.5); this.soplo(d, 0.5, 2600, 1200, 0.6, 2.4); for (let i = 0; i < 9; i++) this.shot('petardo', 0.25 + R() * 0.25, 0.5 + R() * 0.5, null, t + R() * d); }
     explota(k) { if (!this.ok) return; k *= 0.74; const t = this.ctx.currentTime; this.shot('golpe', 1.0 * k, 0.45); this.shot('bombo', 1.0 * k, 0.5); this.shot('petardo', 0.8 * k, 0.4); this.soplo(1.3 * k + 0.2, 1.0 * k, 1800, 90, 0.5, 1.1, 'lowpass'); if (k > 0.6) { for (let i = 0; i < 9; i++) this.shot(i & 1 ? 'chapa' : 'plastico', 0.28, 0.8 + R() * 0.9, null, t + 0.25 + R() * 1.1); } }
     risa() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) { const f = 128 - i * 9, q = t + i * 0.19; this.synth(f, q, 0.13, 0.30, 'sawtooth', 620 - i * 40, 3.2, this.bus.fx); this.synth(f * 0.5, q, 0.14, 0.24, 'square', 380, 1.2, this.bus.fx); this.soplo(0.12, 0.22, 700, 420, 1.4, 1.0, 'bandpass', q); } }
+    /** El dragón habla: un gruñido por sílaba y, si el navegador tiene voz en español, la frase en muy grave. */
+    habla(txt) {
+      const voz = this.voiceOn && this.hasVoice(); this.decir(txt, 0.1, 0.92); if (!this.ok) return; const t = this.ctx.currentTime, v = voz ? 0.12 : 0.30, S = [66, 74, 62, 70, 78, 66, 60, 74, 82, 70, 92, 78, 66, 54];
+      S.forEach((f, i) => { const q = t + 0.05 + i * 0.16, d = i === 13 ? 0.30 : 0.12; this.synth(f, q, d, v, 'sawtooth', 460 + (i * 53 % 7) * 75, 4.2, this.bus.fx); this.synth(f * 0.5, q, d, v * 0.8, 'square', 340, 1.2, this.bus.fx); });
+    }
     /** Musiquilla de máquina recreativa al perder. */
     perdiste() { if (!this.ok) return; const t = this.ctx.currentTime; [[392, 0], [370, 0.17], [349, 0.34], [330, 0.51], [262, 0.80], [196, 1.02], [131, 1.24]].forEach(([f, d], i) => { this.tone(f, f, i > 3 ? 0.2 : 0.15, 0.10, 'square', t + d); this.tone(f / 2, f / 2, i > 3 ? 0.22 : 0.15, 0.09, 'triangle', t + d); }); }
 
     /* ---------- Copiloto ---------- */
     hasVoice() { try { return !!(window.speechSynthesis && (this.voices || (this.voices = window.speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)))).length) || (this.voices = null, false); } catch (e) { return false; } }
-    /** Otra voz que no es la del copiloto: la del desconocido. */
+    /** Otra voz que no es la del copiloto: la del desconocido y la del dragón. */
     decir(txt, tono, ritmo) { if (!this.voiceOn || !this.hasVoice()) return; try { const s = window.speechSynthesis, u = new SpeechSynthesisUtterance(txt); s.cancel(); u.voice = this.voices.find(v => /es[-_]ES/i.test(v.lang)) || this.voices[0]; u.lang = u.voice.lang; u.pitch = tono; u.rate = ritmo; u.volume = Math.min(1, this.vol.master * 1.15); s.speak(u); } catch (e) { } }
     speak(txt, urgent) { if (!this.voiceOn || !this.hasVoice()) return; const s = window.speechSynthesis; try { if (urgent) s.cancel(); else if (s.speaking && s.pending) return; const u = new SpeechSynthesisUtterance(txt); u.voice = this.voices.find(v => /es[-_]ES/i.test(v.lang)) || this.voices[0]; u.lang = u.voice.lang; u.rate = 1.32; u.pitch = 0.95; u.volume = Math.min(1, this.vol.master * 1.15); s.speak(u); } catch (e) { } }
 
