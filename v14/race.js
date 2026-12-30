@@ -13,7 +13,8 @@
   class Race {
     /** o: {track, mode, car, up, paint, diff, rivals:[{name, car, up, pace, aggr, paint}], opt, dmg, ghost, best, cinta, graba}
         cinta: mandos grabados que conducen en lugar del jugador · graba: objeto con pon(...) que los va guardando
-        trampa: trazado del atajo trampa; solo en las carreras en directo, nunca al repetir una grabada */
+        trampa: trazado del atajo trampa; solo en las carreras en directo, nunca al repetir una grabada
+        atajos: caminos de Nochevieja; valen y se repiten con la carrera */
     constructor(o) {
       this.o = o; const T = this.T = o.track; this.mode = o.mode; this.t = 0; this.state = 'parrilla'; this.count = 3.6; this.acc = 0;
       for (const q of T.cols) q.dead = !!q.off;                      // el tramo se reutiliza entre intentos
@@ -41,7 +42,7 @@
       // Referencias de tiempo cada 25 m
       this.step25 = 25; this.splits = []; this.nextSplit = 25; this.delta = null;
       this.rec = this.free ? [] : null; this.recT = 0;
-      this.auto = null; this.fade = 0; this.trampa = (!o.cinta && o.trampa) || null; this.tr = null; this.updatePos();
+      this.auto = null; this.fade = 0; this.trampa = (!o.cinta && o.trampa) || null; this.tr = null; this.atajos = o.atajos || null; this.at = null; this.updatePos();
       /* Mandos: el juego deja en raw lo que se pulsa {k: 0 teclas, 1 táctil, 2 mando · st · gas · fr · hb · man} y cada paso
          lo suaviza por su cuenta. Así la carrera no depende de los fotogramas y se puede repetir exacta. */
       this.raw = null; this.mano = { s: 0, t: 0, b: 0 }; this.q = { k: 0, st: 0, gas: 0, fr: 0, hb: 0, man: 0 }; this.cola = []; this.cinta = o.cinta || null; this.graba = o.graba || null; this.n = 0; this.espera = o.espera == null ? 1.4 : o.espera;
@@ -114,9 +115,21 @@
       for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) RR.carVsCar(cars[i].v, cars[j].v);
       if (run) { for (const c of cars) this.progress(c, h); this.updatePos(); this.scoring(h); }
       if (!isFinite(this.player.x + this.player.y + this.player.vx)) this.respawn(this.me);
+      if (this.atajos && this.state === 'carrera' && !this.at) RR.Atajo.mira(this);
       if (this.trampa && this.state === 'carrera' && RR.Trampa.cae(this.trampa, this.player, this.mano.s)) this.tr = new RR.Trampa(this, this.trampa);
     }
+    /** Tiempos parciales cada 25 metros, para comparar sobre la marcha. */
+    parciales(c) {
+      while (c.prog >= this.nextSplit && this.nextSplit < this.total) {
+        this.splits.push(this.t); const i = this.splits.length - 1, B = this.o.best && this.o.best.splits;
+        if (B && B[i] != null) this.delta = this.t - B[i];
+        this.nextSplit += this.step25;
+      }
+    }
+    /** Por un atajo las puertas del tramo se dan por pasadas al dejarlas atrás. */
+    puertasPasadas() { const G = this.T.T.gates, s0 = this.T.T.startS; while (this.gate < this.gatesN && this.me.prog >= G[this.gate].s - s0) this.pasaPuerta(); }
     progress(c, h) {
+      if (this.at && c.me) return this.at.progreso(c, h);
       const T = this.T, v = c.v, n = T.n;
       const q = T.near(v.x, v.z, c.pi); let di = q - c.pi; if (T.closed) { if (di > n / 2) di -= n; else if (di < -n / 2) di += n; }
       c.pi = q;
@@ -138,13 +151,7 @@
         const lap = clamp(Math.floor(c.prog / T.len) + 1, 1, T.laps);
         if (lap > c.lap) { const lt = this.t - c.lapStart; c.lapT.push(lt); c.lapStart = this.t; c.lap = lap; if (c.me) this.ev.push({ t: 'vuelta', lap, lt, last: lap === T.laps }); }
       }
-      if (c.me) {
-        while (c.prog >= this.nextSplit && this.nextSplit < this.total) {
-          this.splits.push(this.t); const i = this.splits.length - 1, B = this.o.best && this.o.best.splits;
-          if (B && B[i] != null) this.delta = this.t - B[i];
-          this.nextSplit += this.step25;
-        }
-      }
+      if (c.me) this.parciales(c);
       if (c.prog >= this.total) {
         c.done = true; const over = (c.prog - this.total) / Math.max(3, v.speed); c.time = Math.max(0.01, this.t - over);
         if (T.closed) c.lapT.push(c.time - c.lapStart);
@@ -156,6 +163,9 @@
       const T = this.T, G = T.gates; if (!G.length || this.gate >= this.gatesN) return;
       const g = G[this.gate % G.length], at = g.s - T.startS + Math.floor(this.gate / G.length) * T.len; if (c.prog < at) return;
       if (c.prog > at + 25 || Math.abs(c.d) > g.w + 0.5) { this.ev.push({ t: 'falla', n: g.n }); this.recover('Puerta ' + g.n + ' fallada', g); return; }
+      this.pasaPuerta();
+    }
+    pasaPuerta() {
       const k = this.gate++, B = this.o.best && this.o.best.gates, d = B && B[k] != null ? this.t - B[k] : null; (this.gateT = this.gateT || [])[k] = Math.round(this.t * 1000) / 1000; this.gateD = d;
       if (this.board) { let p = 1; for (const b of this.board) if (b.sp[k] < this.t) p++; this.me.pos = p; }
       this.ev.push({ t: 'puerta', n: k + 1, of: this.gatesN, time: this.t, delta: d, pos: this.me.pos });

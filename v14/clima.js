@@ -7,6 +7,7 @@
   /* Además de lo de siempre — faros: fuerza de las luces del coche · rain: lluvia · fuegos: fuegos artificiales · haz: conos de luz · ciega: sin montañas al fondo */
   Object.assign(RR.LIGHTS, {
     noche: { az: 146, el: 37, sun: '#8fb0ff', si: 0.62, sky: '#5a76c4', gnd: '#2a3350', hi: 0.40, top: '#060a1c', hor: '#1a2649', fog: [30, 460], cloud: 0.16, cc: '#33406a', exp: 1.12, stars: 1, moon: 1, night: 1, suelo: '#232a3a', faros: 1, haz: 0.5, fuegos: 1 },
+    nochevieja: { az: 146, el: 37, sun: '#a4bcff', si: 0.52, sky: '#7c92c4', gnd: '#38435c', hi: 0.50, top: '#10162a', hor: '#3b4763', fog: [2, 43], ciega: 1, cloud: 0.1, cc: '#33406a', exp: 1.14, stars: 1, moon: 1, night: 1, suelo: '#2c3446', faros: 1, haz: 0.8, fuegos: 1, atajos: 1 },
     lluvia: { az: 146, el: 37, sun: '#d3deea', si: 0.70, sky: '#b4c2d0', gnd: '#777a68', hi: 0.86, top: '#66788b', hor: '#9fadb8', fog: [14, 300], cloud: 1, cc: '#8493a1', exp: 0.98, suelo: '#6d7550', faros: 0.6, haz: 0.22, rain: 1 },
     niebla: { az: 146, el: 37, sun: '#fff2dc', si: 0.42, sky: '#e3e8ea', gnd: '#b2b3a4', hi: 1.02, top: '#cfd8db', hor: '#d3dadc', fog: [5, 66], cloud: 1, cc: '#d6dddf', exp: 1.0, suelo: '#a7ab98', faros: 0.75, haz: 0.35, ciega: 1 },
     ocaso: { az: 146, el: 11, sun: '#ff9d52', si: 3.0, sky: '#d7a9b8', gnd: '#86624a', hi: 0.86, top: '#3c5398', hor: '#ffb987', fog: [40, 820], cloud: 0.46, cc: '#ffb69c', exp: 1.0, suelo: '#8a6a44', faros: 0.35 }
@@ -31,13 +32,13 @@
   function fuegos(n) {
     const N = COHETES * n, p = new Float32Array(N * 3), a = new Float32Array(N * 2); for (let i = 0; i < N; i++) { const z = rnd(-1, 1), an = R() * U.TAU, r = Math.sqrt(1 - z * z), k = i % 5 ? rnd(0.86, 1) : rnd(0.35, 0.6); p.set([Math.cos(an) * r * k, z * k, Math.sin(an) * r * k], i * 3); a[i * 2] = Math.floor(i / n); a[i * 2 + 1] = R(); }
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('aI', new T3.BufferAttribute(a, 2));
-    const m = new T3.ShaderMaterial({ transparent: true, depthWrite: false, blending: T3.AdditiveBlending, uniforms: { uP: { value: Array.from({ length: COHETES }, () => new T3.Vector4(0, -500, 0, 30)) }, uT: { value: new Float32Array(COHETES).fill(9) }, uC: { value: Array.from({ length: COHETES }, () => new T3.Color()) }, uH: { value: 800 } },
-      vertexShader: `attribute vec2 aI; uniform vec4 uP[${COHETES}]; uniform float uT[${COHETES}], uH; uniform vec3 uC[${COHETES}]; varying vec3 vC; varying float vA;
+    const m = new T3.ShaderMaterial({ transparent: true, depthWrite: false, blending: T3.AdditiveBlending, uniforms: { uP: { value: Array.from({ length: COHETES }, () => new T3.Vector4(0, -500, 0, 30)) }, uT: { value: new Float32Array(COHETES).fill(9) }, uC: { value: Array.from({ length: COHETES }, () => new T3.Color()) }, uH: { value: 800 }, uK: { value: 1 }, uB: { value: 1 } },
+      vertexShader: `attribute vec2 aI; uniform vec4 uP[${COHETES}]; uniform float uT[${COHETES}], uH, uK; uniform vec3 uC[${COHETES}]; varying vec3 vC; varying float vA;
         void main() { int i = int(aI.x + 0.5); float t = uT[i]; vec4 P = uP[i]; vec3 w; float s = 1.0;
           if (t < 0.0) { w = P.xyz + vec3(sin(aI.y * 40.0) * 0.3, t * 62.0 - aI.y * 7.0, 0.0); vA = aI.y < 0.25 ? 0.8 : 0.0; vC = vec3(1.0, 0.72, 0.4); s = 0.7; }
-          else { float e = 1.0 - exp(-2.7 * t); w = P.xyz + position * P.w * e - vec3(0.0, 4.2 * t * t, 0.0); float f = clamp(1.0 - t / (1.7 + aI.y * 0.8), 0.0, 1.0); vA = f * f * (t > 0.9 ? 0.55 + 0.45 * sin(t * 46.0 + aI.y * 90.0) : 1.0); vC = mix(uC[i], vec3(1.0), 0.75 * exp(-7.0 * t)); }
+          else { float e = 1.0 - exp(-2.7 * t); w = P.xyz + position * P.w * e - vec3(0.0, 4.2 * t * t, 0.0); float f = clamp(1.0 - t / (1.7 + aI.y * 0.8), 0.0, 1.0); vA = f * f * (t > 0.9 ? 0.55 + 0.45 * sin(t * 46.0 + aI.y * 90.0) : 1.0); vC = mix(uC[i], vec3(1.0), 0.75 * exp(-7.0 * t)); } vA *= uK;
           vec4 v = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = vA > 0.004 ? clamp(uH * 2.1 * s / max(-v.z, 1.0), 1.6, 11.0) : 0.0; }`,
-      fragmentShader: 'varying vec3 vC; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5 || vA < 0.004) discard; gl_FragColor = vec4(vC * (1.6 + 2.2 * smoothstep(0.3, 0.0, d)), vA * smoothstep(0.5, 0.12, d));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' });
+      fragmentShader: 'uniform float uB; varying vec3 vC; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5 || vA < 0.004) discard; gl_FragColor = vec4(vC * (1.6 + 2.2 * smoothstep(0.3, 0.0, d)) * uB, vA * smoothstep(0.5, 0.12, d));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }' });
     const q = new T3.Points(g, m); q.frustumCulled = false; q.renderOrder = -40; return q;
   }
 
@@ -79,7 +80,7 @@
       if (this.rayo > 0) { this.rayo = Math.max(0, this.rayo - dt * 3.4); if (this.eco && this.rayo < 0.55) { this.eco--; this.rayo = 0.95; } if (this.eco && this.eco < 2 && this.rayo < 0.5) this.eco = 0; } if (!w.osc) w.hemi.intensity = w.hemiI * (1 + 2.6 * this.rayo * this.rayo);
     }
     cohetes(dt, P, fx, fz) {
-      const u = this.fue.material.uniforms, T = u.uT.value; u.uH.value = this.w.R.getDrawingBufferSize(V2).y;
+      const u = this.fue.material.uniforms, T = u.uT.value, lg = this.w.lug; u.uB.value = this.w.q.post ? 1 : 0.5; u.uK.value = lg && lg.on ? (lg.activo < 0 ? lerp(0.28, 1, lg.fin ? lg.fin.claro : 0) : 1) : 1; u.uH.value = this.w.R.getDrawingBufferSize(V2).y;
       this.coh.forEach((c, i) => {
         const a = c.t; c.t += dt; if (!c.vivo) { c.vivo = true; const an = Math.atan2(fx, fz) + rnd(-0.62, 0.62), d = rnd(250, 380); c.x = Math.sin(an) * d; c.z = Math.cos(an) * d; u.uP.value[i].set(0, P.y + d * rnd(0.17, 0.30), 0, d * rnd(0.10, 0.16)); u.uC.value[i].set(COLORES[Math.floor(R() * COLORES.length)]); c.d = d; }
         u.uP.value[i].x = P.x + c.x; u.uP.value[i].z = P.z + c.z;      // van con el coche: tan lejos no se nota y no se escapan por arriba

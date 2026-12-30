@@ -16,11 +16,11 @@ Del 31 de diciembre al 3 de enero hay un reto distinto cada día, de 0:00 a 23:5
 
 | Día | Reto | Condición |
 | --- | --- | --- |
-| 31 de diciembre | Nochevieja | De noche, con faros y fuegos artificiales |
+| 31 de diciembre | Nochevieja | De noche y con niebla cerrada. Siete atajos (bosque de los lobos, lago helado, pueblo en ruinas, ciénaga, cantera, cementerio y la gran fiesta) y un final con las doce uvas y Papá Noel |
 | 1 de enero | Diluvio | Con lluvia y mucho menos agarre |
 | 2 de enero | A ciegas | Con niebla cerrada |
 | 3 de enero | La bestia | Todos con el Vendaval X sin limitar |
 
 Para probar uno antes de su día, sin que cuente, añade `?reto=1` a la dirección (del 1 al 4). Las marcas se envían y se publican igual que las del evento: el mismo archivo guarda todas.
 
-El código del juego está en la carpeta `v13`.
+El código del juego está en la carpeta `v14` y los sonidos en `snd`. La procedencia y la licencia de cada grabación están en `CREDITOS.md`.

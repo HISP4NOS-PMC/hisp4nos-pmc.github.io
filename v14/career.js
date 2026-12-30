@@ -20,6 +20,14 @@
     load() { try { const o = JSON.parse(localStorage.getItem(KEY)); if (Career.valid(o)) { this.adopt(o); return true; } } catch (e) { } return false; }
     save() { this.s.rev++; this.s.at = Date.now(); this.saveLocal(); clearTimeout(this.tm); this.tm = setTimeout(() => this.push(), 1200); }
     saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); this.localOk = true; } catch (e) { this.localOk = false; } }
+    /** Otra pestaña del juego ha guardado: se adopta lo más nuevo sin perder la mejor marca de ninguna de las dos. Devuelve si ha cambiado algo. */
+    otra(json) {
+      try {
+        const o = JSON.parse(json), s = this.s; if (!Career.valid(o)) return false; const nueva = o.rev >= s.rev, borrada = nueva && !Object.keys(o.ev || {}).length && !(o.stats && o.stats.runs), E = nueva ? s.ev : o.ev || {}; if (nueva) this.adopt(o); let c = false;
+        if (!borrada) for (const k in E) { const a = this.s.ev[k], b = E[k]; if (b && (!a || (!!b.ruta === !!a.ruta ? b.time < a.time : !!b.ruta))) { this.s.ev[k] = b; c = true; } }
+        if (c || !nueva) { this.s.rev = Math.max(this.s.rev, o.rev) + (nueva ? 1 : 0); this.saveLocal(); } return nueva || c;
+      } catch (e) { return false; }
+    }
     /** Copia de la partida en la cuenta de quien juega, si la página la ofrece y puede escribir. */
     async connect(db, uid, onChange) {
       try {
@@ -67,6 +75,6 @@
       s.money += out.total; this.save(); return out;
     }
   }
-  RR.Career = Career;
+  Career.KEY = KEY; RR.Career = Career;
   if (typeof module !== 'undefined') module.exports = RR;
 })(typeof window !== 'undefined' ? window : globalThis);

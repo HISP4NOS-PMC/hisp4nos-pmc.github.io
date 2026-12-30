@@ -49,12 +49,18 @@
   }
 
   /* ---------- Sombreadores ---------- */
+  /* En calidad baja, una lectura de textura en vez de tres: en equipos sin tarjeta gráfica el suelo se llevaba la mitad del tiempo */
   const DETAIL = `
     uniform sampler2D tN; varying vec3 vW; varying float vRock;
     vec3 groundDetail(vec3 base) {
+      #ifdef BARATO
+      float kb = 1.0 + (texture2D(tN, vW.xz * 0.07).g - 0.5) * 0.52; return base * mix(kb, 1.0 + (kb - 1.0) * 0.35, vRock * 0.6);
+      #else
       float a = texture2D(tN, vW.xz * 0.013).g, b = texture2D(tN, vW.xz * 0.095).g, c = texture2D(tN, vW.xz * vec2(0.42, 0.30)).g, k = 1.0 + (a - 0.5) * 0.30 + (b - 0.5) * 0.26 + (c - 0.5) * 0.24;
       return base * mix(k, 1.0 + (k - 1.0) * 0.35, vRock * 0.6);
+      #endif
     }`;
+  let BARATO = false; const barato = m => { if (BARATO) m.defines = { ...(m.defines || {}), BARATO: 1 }; return m; };
   const uniT = () => ({ tN: { value: GX.noise() } });
   const FACET = `#include <normal_fragment_begin>
     if (vRock > 0.35) { vec3 fN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, fN, smoothstep(0.35, 0.6, vRock))); }`;
@@ -66,7 +72,7 @@
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRock; varying vec3 vW; varying float vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vRock = aRock;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + DETAIL).replace('#include <color_fragment>', 'diffuseColor.rgb = groundDetail(vColor);').replace('#include <normal_fragment_begin>', FACET);
     };
-    m.customProgramCacheKey = () => 'suelo'; return m;
+    m.customProgramCacheKey = () => 'suelo'; return barato(m);
   }
 
   /* Aspecto de cada firme: c0 claro, c1 oscuro · wet: brillo de charcos */
@@ -82,7 +88,12 @@
         varying vec4 vR; uniform vec3 uC0, uC1, uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uWet, uAgua; float gWet;`)
         .replace('#include <color_fragment>', `
           float d = vR.x, sL = vR.y, w = vR.z, ad = abs(d);
-          float nA = texture2D(tN, vW.xz * 0.10).g, nB = texture2D(tN, vW.xz * 0.027 + 0.31).g, nC = texture2D(tN, vec2(d * 0.21, sL * 0.022)).g, nD = texture2D(tN, vec2(d * 0.55, sL * 0.20)).r;
+          float nA = texture2D(tN, vW.xz * 0.10).g, nB = texture2D(tN, vW.xz * 0.027 + 0.31).g, nC = texture2D(tN, vec2(d * 0.21, sL * 0.022)).g;
+          #ifdef BARATO
+          float nD = 0.5;
+          #else
+          float nD = texture2D(tN, vec2(d * 0.55, sL * 0.20)).r;
+          #endif
           float edge = ${asph ? 'smoothstep(-0.10, 0.12, w - ad + (nA - 0.5) * 0.35)' : 'smoothstep(-1.05, 0.75, w - ad + (nA - 0.5) * 2.4 + (nB - 0.5) * 1.2)'};
           vec3 rc = mix(uC1, uC0, smoothstep(0.16, 0.84, nB * 0.50 + nC * 0.50)) * (0.95 + 0.10 * nA) * (0.96 + 0.08 * nD);
           rc *= 1.0 - ${asph ? '0.05' : '0.085'} * exp(-pow((ad - 1.05) / 0.62, 2.0)); gWet = 0.0;
@@ -90,12 +101,12 @@
           ${id === 'barro' ? 'float pd = texture2D(tN, vec2(d * 0.115 + 0.2, sL * 0.0105)).g * 0.62 + texture2D(tN, vec2(d * 0.33, sL * 0.037)).g * 0.38; float ch = smoothstep(0.565, 0.595, pd) * smoothstep(0.2, 1.3, w - ad); rc = mix(rc, uC1 * 0.62, ch); gWet = ch * 0.92;' : ''}
           if (uAgua > 0.0) { float ag = smoothstep(0.50, 0.60, nB * 0.62 + nC * 0.38) * uAgua; rc *= 1.0 - uAgua * (0.30 + 0.16 * ag); gWet = max(gWet, uAgua * 0.16 + ag * 0.70); }      // lluvia
           float pool = smoothstep(0.30, 0.38, vR.w + (nA - 0.5) * 0.22); rc = mix(rc, uC1 * 0.55, pool); gWet = max(gWet, pool * 0.95);
-          diffuseColor.rgb = mix(groundDetail(vColor), rc, edge); gWet *= smoothstep(0.75, 1.0, edge);`)
+          diffuseColor.rgb = edge > 0.995 ? rc : mix(groundDetail(vColor), rc, edge); gWet *= smoothstep(0.75, 1.0, edge);`)
         .replace('#include <opaque_fragment>', `
           if (gWet > 0.01) { vec3 V = normalize(vW - cameraPosition), Rf = reflect(V, vec3(0.0, 1.0, 0.0)); float fr = 0.22 + 0.72 * pow(1.0 - max(-V.y, 0.0), 3.0); vec3 sk = mix(uSkyHor, uSkyTop, clamp(Rf.y * 1.6, 0.0, 1.0)) * 0.92 + uSunCol * pow(max(dot(Rf, uSunDir), 0.0), 60.0) * 0.4; outgoingLight = mix(outgoingLight, sk, clamp(fr * gWet, 0.0, 0.92)); }
           #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'via' + (asph ? 'a' : id === 'barro' ? 'b' : 't'); return m;
+    m.customProgramCacheKey = () => 'via' + (asph ? 'a' : id === 'barro' ? 'b' : 't'); return barato(m);
   }
 
   function waterMat(ice) {
@@ -251,6 +262,7 @@
   class World {
     /** q: calidad {id, far, trees, shadow, sky…} */
     constructor(R, T, q) {
+      BARATO = q.id === 'baja'; const tn = GX.noise(), an = BARATO ? 1 : 4; if (tn.anisotropy !== an) { tn.anisotropy = an; tn.minFilter = BARATO ? T3.LinearMipmapNearestFilter : T3.LinearMipmapLinearFilter; tn.needsUpdate = true; }
       this.R = R; this.T = T; this.q = q; const def = this.def = T.def; this.L = LIGHTS[def.light]; this.root = new T3.Group(); this.disp = []; this.scat = {};
       this.paint = groundPainter(T); this.time = 0;
     }
@@ -285,7 +297,7 @@
     }
     /** Cambia la hora y el tiempo con el mundo ya hecho: solo se rehacen el cielo, el horizonte y los reflejos. */
     ponLuz(id) {
-      const L = LIGHTS[id] || LIGHTS.evento; if (this.L === L) return false; if (this.osc) this.oscuro(false); this.L = L; const R = this.R, viejo = [this.sky.mesh, this.back], muda = (a, b) => { const i = this.fuera.indexOf(a); if (i >= 0) this.fuera[i] = b; this.root.remove(a); this.root.add(b); };
+      const L = LIGHTS[id] || LIGHTS.evento; if (this.L === L) return false; if (this.osc) this.oscuro(false); if (this.lug) this.lug.enciende(false); this.L = L; const R = this.R, viejo = [this.sky.mesh, this.back], muda = (a, b) => { const i = this.fuera.indexOf(a); if (i >= 0) this.fuera[i] = b; this.root.remove(a); this.root.add(b); };
       this.disp = this.disp.filter(d => d !== this.sky && d !== this.envRT); this.sky.dispose(); this.envRT.dispose(); this.back.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
       this.sky = new Sky(R, L, this.q.sky); this.envRT = this.sky.env(R, col(L.suelo || '#8f9a55').multiplyScalar(0.7)); this.env = this.envRT.texture; this.disp.push(this.sky, this.envRT); this.back = backdrop(this.def, L); this.back.visible = !L.ciega; muda(viejo[0], this.sky.mesh); muda(viejo[1], this.back);
       this.ajusta(); this.clima.pon(L); return true;
@@ -461,11 +473,20 @@
       else { const d = this.dia; S.intensity = d.s; H.intensity = d.h; H.color.copy(d.c); H.groundColor.copy(d.g); F.color.copy(d.f); F.near = d.n; F.far = d.l; this.fuera.forEach((o, i) => { o.visible = d.v[i]; }); this.fz = true; }
       if (this.fx) this.fx.light(S, H, F);
     }
+    /** Nochevieja: por un atajo se está en otro sitio. Esconde el mapa, menos el cielo, y pone la luz de allí; con null vuelve todo. */
+    aparta(q) {
+      const S = this.sun, H = this.hemi, F = this.fog, u = this.sky.mat.uniforms;
+      if (q) {
+        if (!this.apa) { this.apa = { v: this.fuera.map(o => o.visible), s: S.intensity, h: H.intensity, c: H.color.clone(), g: H.groundColor.clone(), f: F.color.clone(), n: F.near, l: F.far }; for (const o of this.fuera) if (o !== this.sky.mesh && o !== this.clima.g) o.visible = false; }
+        F.color.set(q.nie[0]); F.near = q.nie[1]; F.far = q.nie[2]; H.color.set(q.cielo[0]); H.groundColor.set(q.cielo[1]); H.intensity = this.hemiI = 2.15 * q.cielo[2]; S.intensity = 1.12 * q.luna; u.hor.value.copy(F.color);
+      } else if (this.apa) { const d = this.apa; this.apa = null; S.intensity = d.s; H.intensity = this.hemiI = d.h; H.color.copy(d.c); H.groundColor.copy(d.g); F.color.copy(d.f); F.near = d.n; F.far = d.l; u.hor.value.copy(d.f); this.fuera.forEach((o, i) => { o.visible = d.v[i]; }); this.fz = true; }
+      if (this.fx) this.fx.light(S, H, F);
+    }
     /** cam: cámara · focus: punto que siguen las sombras */
     update(dt, cam, focus, force) {
       this.time += dt; GX.uni.uTime.value = this.time; if (focus) GX.uni.uCar.value.copy(focus);
       const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz) || 1, cx = e[12], cz = e[14];
-      if (this.osc) { this.sun.position.copy(focus || cam.position).addScaledVector(this.sunD, 120); this.sun.target.position.copy(focus || cam.position); this.sun.target.updateMatrixWorld(); return; } if (this.fz) { this.fz = false; force = true; }
+      if (this.osc || this.apa) { this.sun.position.copy(focus || cam.position).addScaledVector(this.sunD, 120); this.sun.target.position.copy(focus || cam.position); this.sun.target.updateMatrixWorld(); return; } if (this.fz) { this.fz = false; force = true; }
       if (this.back) this.back.position.set(cx, (focus ? focus.y : e[13]) * 0.86, cz);
       for (const f of this.floats || []) { f[0].position.y = f[1] + Math.sin(this.time * 0.35 + f[2]) * 1.6; f[0].rotation.y = f[2] + this.time * 0.03; } for (const b of this.spin || []) b.rotation.z += dt * 0.55;
       // Reparte las actualizaciones entre fotogramas
@@ -477,8 +498,9 @@
       let t = type, i = idx; if (type === 'chevron') { const c = this.chev && this.chev[idx]; if (!c) return null; t = c[0]; i = c[1]; } const s = this.scat[t]; if (!s || i < 0) return null; s.kill(i); if (t === 'puerta' && this.scat.puertaN) this.scat.puertaN.kill(i);
       const l = s.lods[0].im, c = s.C ? new T3.Color(s.C[i * 3], s.C[i * 3 + 1], s.C[i * 3 + 2]) : null; return { geo: l.geometry, mat: l.material, m: new T3.Matrix4().fromArray(s.M, i * 16), type: t, tint: c };
     }
-    reset() { for (const k in this.scat) this.scat[k].reset(); if (this.esc) this.esc.reset(); }
+    reset() { for (const k in this.scat) this.scat[k].reset(); if (this.esc) this.esc.reset(); if (this.lug) this.lug.reset(); }
     dispose() {
+      if (this.lug) { this.lug.dispose(); this.lug = null; }
       this.clima.pon({}); GX.uni.uWet.value = 0;
       const geos = new Set(); this.root.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material.isMeshBasicMaterial) o.material.dispose(); }); geos.forEach(g => g.dispose()); for (const d of this.disp) if (d && d.dispose) d.dispose();
       if (this.sun && this.sun.shadow.map) this.sun.shadow.map.dispose(); if (this.root.parent) this.root.parent.remove(this.root);

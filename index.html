@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Hispanos Rally es un videojuego de rally en 3D low-poly para navegador, en móvil y ordenador, hecho para un evento semanal de la comunidad Hispanos. Se corre un único tramo contra el crono por bosque, laguna, barro, horquillas y un pueblo, con puertas numeradas, notas de copiloto y clasificación con repeticiones: cada marca lleva su carrera grabada y su sombra corre contigo. También hay carreras contra rivales, garaje con ocho coches y mejoras.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101114">
-<link rel="stylesheet" href="v13/juego.css">
+<link rel="stylesheet" href="v14/juego.css">
 </head>
 <body>
 <div id="app" class="hor">
@@ -33,6 +33,8 @@
     </div>
     <div id="h-vel"><b class="mar">N</b><div><span><b class="num">0</b><i>km/h</i></span><u><i></i></u></div><div id="h-dan" title="Daños"><i></i></div></div>
     <div id="h-teclas"><span><kbd>R</kbd>Reiniciar</span><span><kbd>F</kbd>Recuperar</span><span><kbd>C</kbd>Cámara</span><span><kbd>Espacio</kbd>Freno de mano</span></div>
+    <div id="h-uvas" aria-hidden="true"><span>Las doce uvas</span><p></p></div>
+    <div id="h-salta">Toca para seguir</div>
     <div id="h-derrape"><b>0</b><span>Derrape</span></div>
     <div id="h-puntos"></div>
     <div id="h-aviso"></div>
@@ -52,7 +54,7 @@
 /* Fuente y biblioteca 3D: se cargan sin bloquear la primera imagen. */
 {
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap'; document.head.append(l);
-  const own = ['util', 'data', 'marcas', 'evento', 'track', 'physics', 'ai', 'race', 'trampa', 'ruta', 'career', 'gfx', 'carmodel', 'props', 'world', 'clima', 'escena', 'fx', 'view', 'audio', 'input', 'hud', 'ui', 'editor', 'main'].map(n => n === 'marcas' ? 'js/marcas.js' : `v13/${n}.js`);
+  const own = ['util', 'data', 'marcas', 'evento', 'track', 'physics', 'ai', 'race', 'trampa', 'atajos', 'ruta', 'career', 'gfx', 'carmodel', 'props', 'world', 'clima', 'escena', 'lugares', 'final', 'fx', 'view', 'banco', 'musica', 'audio', 'input', 'hud', 'ui', 'editor', 'main'].map(n => n === 'marcas' ? 'js/marcas.js' : `v14/${n}.js`);
   const three = ['https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js', 'https://unpkg.com/three@0.159.0/build/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js'];
   const barra = document.querySelector('#c-barra i'), paso = document.getElementById('c-paso'), avance = (k, t) => { barra.style.transform = `scaleX(${k})`; if (t) paso.textContent = t; }; avance(0.03);
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.body.append(s); });
