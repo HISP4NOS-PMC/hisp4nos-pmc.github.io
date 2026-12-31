@@ -1,0 +1,2 @@
+/* HISPANOS RALLY — música: [segundo en que empieza el bucle, duración]. Compuesta para el juego; «fiesta» versiona la melodía tradicional «Auld Lang Syne». */
+(function (root) { const RR = root.RR = root.RR || {}; RR.MUSICA = {"tierra":[0.46,27.826077],"noche":[0.46,30.47619],"parque":[0.46,39.183673],"cueva":[0.46,25.263152],"tenebrosa":[0.46,21.818186],"caza":[0.46,12.151905],"fiesta":[0.46,28.656712]}; RR.MUSICA_URL = k => 'snd/' + k + '1.mp3'; })(typeof window !== 'undefined' ? window : globalThis);
